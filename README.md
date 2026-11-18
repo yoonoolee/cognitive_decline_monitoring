@@ -29,7 +29,7 @@ All data comes from the Health and Retirement Study (HRS): https://hrsdata.isr.u
 
 | Dataset | What it contains | Used for | Download |
 |---|---|---|---|
-| **HRS Core 1996–2022** (cognition section only) | Client's cognition question and answers. Full question and answer list. | Quiz questions/answers for check-ins | Per year from [Public Survey Data](https://hrsdata.isr.umich.edu/data-products/public-survey-data) (`h96core.zip` … `h22core.zip`) |
-| **Langa-Weir Classification 1995–2022** | Client's cognitive status per year (normal, cognitively impaired, or dementia). | Gold labels | [`LangaWeir2022v1.zip`](https://hrsdata.isr.umich.edu/data-products/langa-weir-classification-cognitive-function-1995-2022) |
-| **RAND HRS Longitudinal File 1992–2022** | Client background (birth year, sex, race, education, age, health). Client's raw cognition scores every 2 years. | Patient background + baseline/history | [`randhrs1992_2022v2_STATA.zip`](https://hrsdata.isr.umich.edu/data-products/rand-hrs-longitudinal-file-2022) |
+| **HRS Core 1996–2022** (cognition section only) | Patient's cognition question and answers. Full question and answer list. | Quiz questions/answers for check-ins | Per year from [Public Survey Data](https://hrsdata.isr.umich.edu/data-products/public-survey-data) (`h96core.zip` … `h22core.zip`) |
+| **Langa-Weir Classification 1995–2022** | Patient's cognitive status per year (normal, cognitively impaired, or dementia). | Gold labels | [`LangaWeir2022v1.zip`](https://hrsdata.isr.umich.edu/data-products/langa-weir-classification-cognitive-function-1995-2022) |
+| **RAND HRS Longitudinal File 1992–2022** | Patient background (birth year, sex, race, education, age, health). Patient's raw cognition scores every 2 years. | Patient background + baseline/history | [`randhrs1992_2022v2_STATA.zip`](https://hrsdata.isr.umich.edu/data-products/rand-hrs-longitudinal-file-2022) |
 
