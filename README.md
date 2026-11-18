@@ -1,0 +1,35 @@
+# Continually Adapting Memory System for Cognitive Decline Monitoring
+
+Avery Lee, Karishma Dhingra, Anika Bhagavatula
+
+An LLM system for monitoring cognitive decline. Patients take weekly check-in quizzes, a scorer grades them, and an LLM drift detector compares each result to the patient's personal baseline and flags possible decline. Clinicians confirm or dismiss each flag with a short reason, and that feedback updates two memory stores: 
+
+- **Patient Memory** (baseline, history, background) 
+- **Clinician Memory** (shared judgment rules) 
+
+We evaluate the memory system against a plain LLM with no memory, using gold labels to measure accuracy, missed declines, and false alarms. Synthetic patients are built from real HRS data (collected every 2 years per person) and filled in to weekly check-ins.
+
+## Layout
+
+```
+data/
+  raw/
+    hrs_core/          HRS Core cognition section, one folder per year
+    langa_weir/        Langa-Weir Classification
+    rand_hrs/          RAND HRS Longitudinal File
+docs/
+  hrs/                 RAND and Langa-Weir codebooks
+scripts/               data-processing scripts + explore_hrs_data.ipynb
+src/                   system code (scorer, memory stores, drift detector, feedback loop)
+```
+
+## Data
+
+All data comes from the Health and Retirement Study (HRS): https://hrsdata.isr.umich.edu/user/register. All datasets link on the same person ID (`hhid` + `pn`).
+
+| Dataset | What it contains | Used for | Download |
+|---|---|---|---|
+| **HRS Core 1996–2022** (cognition section only) | Client's cognition question and answers. Full question and answer list. | Quiz questions/answers for check-ins | Per year from [Public Survey Data](https://hrsdata.isr.umich.edu/data-products/public-survey-data) (`h96core.zip` … `h22core.zip`) |
+| **Langa-Weir Classification 1995–2022** | Client's cognitive status per year (normal, cognitively impaired, or dementia). | Gold labels | [`LangaWeir2022v1.zip`](https://hrsdata.isr.umich.edu/data-products/langa-weir-classification-cognitive-function-1995-2022) |
+| **RAND HRS Longitudinal File 1992–2022** | Client background (birth year, sex, race, education, age, health). Client's raw cognition scores every 2 years. | Patient background + baseline/history | [`randhrs1992_2022v2_STATA.zip`](https://hrsdata.isr.umich.edu/data-products/rand-hrs-longitudinal-file-2022) |
+
