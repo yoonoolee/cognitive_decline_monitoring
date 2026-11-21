@@ -7,7 +7,8 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
 - `data/raw/` is committed so teammates get the same data. The repo is private (HRS terms forbid redistributing the data); keep it private. The RAND `.dta` (1.7 GB) is stored with Git LFS (`.gitattributes`); all other files are under 100 MB.
 - Use only public HRS data (free account). No sensitive/restricted products (ADAMS, HCAP, Medicare linkage): no time for access applications.
 - No clinician feedback exists in public HRS data. Simulated clinician feedback is confirm/dismiss only, decided in code from the gold label; no written reasons.
-- Synthetic weekly data is generated entirely in code (no LLM): real HRS waves are fixed anchors, the hidden dementia probability between waves follows the scenario with per-patient random timing, and weekly quiz answers are generated to match it (plus noise and practice effect). Weekly gold label = hidden probability above the race-specific Hurd cutoff.
+- Synthetic weekly data is generated entirely in code (no LLM): real HRS waves are fixed anchors; weekly Modified Hurd inputs are generated between them (quiz items follow the scenario's curve with per-patient random timing, noise, and practice effect; ADL/IADL, age, sex, education carry over from real waves); the ported Hurd formula is run on each week to get the weekly probability and yes/no gold label. Hurd's "change since previous wave" terms use the value ~104 weeks earlier. At real waves the port must reproduce the real `hurd_p` (validation check).
+- The weekly quiz must include every Hurd quiz input: immediate/delayed word recall, serial 7s, backwards count, date naming, scissors/cactus, president.
 
 ## Reading the data
 - **RAND** (`data/raw/rand_hrs/randhrs1992_2022v2.dta`, 1.7 GB, ~22k columns): `pd.read_stata()`. Machine has 8 GB RAM, so don't load it whole; pass `columns=[...]`, or use `iterator=True` / `chunksize`.

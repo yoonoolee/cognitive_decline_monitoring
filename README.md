@@ -35,3 +35,18 @@ All data comes from the Health and Retirement Study (HRS): https://hrsdata.isr.u
 | **Langa-Weir Classification 1995–2022** | Patient's cognitive status per year (normal, cognitively impaired, or dementia) based on the patient's quiz score. | Secondary labels | [`LangaWeir2022v1.zip`](https://hrsdata.isr.umich.edu/data-products/langa-weir-classification-cognitive-function-1995-2022) |
 | **RAND HRS Longitudinal File 1992–2022** | Patient background (birth year, sex, race, education, age, health). Patient's raw cognition scores every 2 years. | Patient background + baseline/history | [`randhrs1992_2022v2_STATA.zip`](https://hrsdata.isr.umich.edu/data-products/rand-hrs-longitudinal-file-2022) |
 
+## Synthetic data generation
+
+HRS interviews happen every 2 years. We fill in weekly datapoints.
+
+1. **Select patients:** HRS respondents aged 70+ (2000–2020) with Modified Hurd labels.
+2. **Assign a scenario** from each patient's real Modified Hurd history:
+   - No cognitive decline: "no" at every wave and low probability throughout
+   - Slow decline: probability rises steadily over 3+ waves
+   - Rapid decline: "no" to "yes" between back-to-back waves
+   - Decline then recovery: "yes" then back to "no" in later waves 
+   - Practice effect: added during generation (applies across the scenarios above)
+3. **Anchor on real waves:** each real interview keeps its real quiz answers and real dementia label.
+4. **Fill the weeks in between:** generate weekly quiz answers that move from one real wave's answers to the next. Each scenario has its own curve shape; when the change starts, how fast it happens, and the weekly ups and downs are random per patient, so no two patients are identical, even with the same start and end points. Weekly answers also include realistic noise and a practice effect. The model's other inputs (daily-task difficulty, age, sex, education) carry over from the real waves.
+5. **Weekly gold label:** run the Modified Hurd model on each week's inputs to get a dementia probability and yes/no flag. At real waves, this reproduces the real labels, which checks our code.
+6. **Check realism:** sample the synthetic data every 2 years and compare it to the real HRS data.
