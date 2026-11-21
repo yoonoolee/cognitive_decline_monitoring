@@ -6,15 +6,21 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
 - Whole project is Python.
 - `data/raw/` is committed so teammates get the same data. The repo is private (HRS terms forbid redistributing the data); keep it private. The RAND `.dta` (1.7 GB) is stored with Git LFS (`.gitattributes`); all other files are under 100 MB.
 - Use only public HRS data (free account). No sensitive/restricted products (ADAMS, HCAP, Medicare linkage): no time for access applications.
-- No clinician feedback exists in public HRS data. Clinician confirm/dismiss + reason is simulated (e.g., simulated clinician knows the Langa-Weir label).
+- No clinician feedback exists in public HRS data. Clinician confirm/dismiss + reason is simulated (e.g., simulated clinician knows the gold label).
 
 ## Reading the data
 - **RAND** (`data/raw/rand_hrs/randhrs1992_2022v2.dta`, 1.7 GB, ~22k columns): `pd.read_stata()`. Machine has 8 GB RAM, so don't load it whole; pass `columns=[...]`, or use `iterator=True` / `chunksize`.
 - **Langa-Weir** (`data/raw/langa_weir/cogfinalimp_9522wide.dta`, 12 MB): `pd.read_stata()` loads fine.
+- **Gianattasio-Power** (`data/raw/gianattasio_power/hrsdementia_2024_1217.sas7bdat`, 5 MB): `pd.read_sas(path, encoding="latin-1")`. Long format, one row per person-year. Columns: `HHID`, `PN`, `HRS_year` (string; cast to int), `hurd_p`/`hurd_dem`, `expert_p`/`expert_dem`, `lasso_p`/`lasso_dem` (the HRS README writes `LASSO_p`, but the file uses lowercase).
 - **HRS Core** (`data/raw/hrs_core/<year>/`): `.da` is fixed-width text; the matching `.dct` gives `_column(N) type NAME %width "label"` per variable. Parse the `.dct` into colspecs, then `pd.read_fwf(..., dtype=str)`. `.dct`/`.da` extensions are uppercase for 1996–2000.
 
 ## Linking
-- All three datasets link on `hhid` (6-char string) + `pn` (3-char string). RAND also has numeric `hhidpn`. Verified: 100% of 1996 and 2022 Core cognition respondents are in Langa-Weir and RAND.
+- All datasets link on `hhid` (6-char string) + `pn` (3-char string); Gianattasio-Power and Core use uppercase `HHID`/`PN`. RAND also has numeric `hhidpn`. Verified: 100% of 1996 and 2022 Core cognition respondents are in Langa-Weir and RAND; 100% of the 18,591 Gianattasio-Power people are in Langa-Weir.
+
+## Gold labels
+- **Primary: Modified Hurd** (`hurd_dem` in Gianattasio-Power). Chosen because it's trained on ADAMS expert-panel diagnoses, uses change since the previous wave (so history matters, which is what the memory system is tested on), and has the best overall accuracy (92% vs. Langa-Weir's 81%; see Gianattasio-Power below).
+- **Secondary: Langa-Weir** (`cogfunction`), for the CIND category and for patients/years outside Gianattasio-Power coverage.
+- Neither is a clinician's diagnosis of that individual; both are algorithms. ADAMS (actual expert-panel diagnoses) is sensitive-access and only ~856 people, so it isn't used.
 
 ## RAND
 - Background vars: `ra*` (`rasex`, `raracem`, `rahispan`, `raeduc`, `raedyrs`, `rabyear`, `radyear`).
@@ -24,9 +30,18 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
 
 ## Langa-Weir
 - Per-year columns `{var}{year}`, years 1995, 1996, 1998 … 2022.
-- `cogfunction{year}`: 1 = normal, 2 = CIND, 3 = dementia. These are the gold labels (algorithmic, from test scores, not clinical diagnoses).
+- `cogfunction{year}`: 1 = normal, 2 = CIND, 3 = dementia (secondary gold label).
 - Self-respondents: label is a fixed cut on `cogtot27_imp` (immediate + delayed recall 0–20, serial 7s 0–5, backwards count 0–2): normal 12–27, CIND 7–11, dementia 0–6. Proxy respondents use a separate 9-point (1995–1998) / 11-point (2000+) scale. Cut points validated against ADAMS (Crimmins et al., 2011). Web cases: `cogtot27_imp` is 1 less than the item sum (mode adjustment).
-- Eval caveat: since the label is a deterministic threshold on the score, a detector that sees the 27-point score can trivially reproduce it.
+- Verified: label matches the cutoff on that wave's score for 100% of 245,365 self-respondent interviews. History only enters via imputation of missing items (~5% of interviews), which uses prior-wave scores.
+- Eval caveat: since the label is a deterministic threshold on the score, a detector that sees the 27-point score can trivially reproduce it. This is why Modified Hurd is the primary label.
+
+## Gianattasio-Power (dementia classifications)
+- 82,819 person-years, 18,591 people, 2000–2020 (biennial), median 4 waves/person. Only ages 70+ and race/ethnicity non-Hispanic white, non-Hispanic Black, or Hispanic; 2018/2020 web respondents are not scored. ~3.5% of rows have no `hurd_dem` (more in 2018–2020).
+- Output per model: probability (`*_p`) and yes/no dementia (`*_dem`) using race/ethnicity-specific cutoffs (Hurd: 0.19 white / 0.25 Black / 0.27 Hispanic). No CIND category.
+- Modified Hurd inputs (from the authors' SAS code, github.com/powerepilab/AD_Algorithm_Development): age group, sex, education, ADL/IADL counts, quiz items (immediate/delayed word recall, serial 7s, backwards count, date naming, scissors/cactus, president) and the change in each since the previous wave. Proxy interviews: proxy IQCODE and its change, plus prior-wave quiz scores. Race is not an input (only sets the cutoff). Langa-Weir is not an input.
+- LASSO adds health, blood pressure, BMI, drinking, retirement, volunteering, social engagement, and 2-wave lags. Expert uses only the current wave.
+- Accuracy vs. ADAMS (Gianattasio et al. 2020, weighted, cross-validated): Hurd 79% sensitivity / 94% specificity / 92% accuracy; LASSO 83/92/91; Expert 77/93/90. Langa-Weir (Gianattasio et al. 2019, Table 3, training): 75/83/81, and only 41% sensitivity in later ADAMS waves.
+- Agreement with Langa-Weir (same person-year): Hurd says dementia for 1.6% of LW-normal, 32% of LW-CIND, 86.5% of LW-dementia.
 
 ## HRS Core (cognition section only)
 - Cognition is **Section C** in 1996–2000 (`H96C_R`, `H98C_R`, `H00C_R`) and **Section D** in 2002–2022 (`H02D_R` … `H22D_R`). Other letters mean different things across eras. All other sections were deleted (RAND covers them).
