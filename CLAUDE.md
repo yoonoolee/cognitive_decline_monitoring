@@ -6,7 +6,8 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
 - Whole project is Python.
 - `data/raw/` is committed so teammates get the same data. The repo is private (HRS terms forbid redistributing the data); keep it private. The RAND `.dta` (1.7 GB) is stored with Git LFS (`.gitattributes`); all other files are under 100 MB.
 - Use only public HRS data (free account). No sensitive/restricted products (ADAMS, HCAP, Medicare linkage): no time for access applications.
-- No clinician feedback exists in public HRS data. Clinician confirm/dismiss + reason is simulated (e.g., simulated clinician knows the gold label).
+- No clinician feedback exists in public HRS data. Simulated clinician feedback is confirm/dismiss only, decided in code from the gold label; no written reasons.
+- Synthetic weekly data is generated entirely in code (no LLM): real HRS waves are fixed anchors, the hidden dementia probability between waves follows the scenario with per-patient random timing, and weekly quiz answers are generated to match it (plus noise and practice effect). Weekly gold label = hidden probability above the race-specific Hurd cutoff.
 
 ## Reading the data
 - **RAND** (`data/raw/rand_hrs/randhrs1992_2022v2.dta`, 1.7 GB, ~22k columns): `pd.read_stata()`. Machine has 8 GB RAM, so don't load it whole; pass `columns=[...]`, or use `iterator=True` / `chunksize`.
