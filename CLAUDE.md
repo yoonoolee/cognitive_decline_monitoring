@@ -55,6 +55,7 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
   - Codes 51+ = "Nth wrong word" (the actual wrong word isn't released). 96 = none remembered, 98 = DK, 99 = RF.
 - Interviewer checkboxes (no free text): `SD108M*` problems during word list, `SD191`/`SD354–357` used aid, `SD245M*`/`SD351M*` task problems, `SD171` assisted.
 - "Please specify" free text is not in the public data.
+- Actual responses exist only for word recall (word codes) and serial 7s (numbers said, `SD142–146` in 2022; 998 = DK, 999 = RF). Date naming, scissors/cactus, president/VP, and backwards count are only coded right/wrong/DK/RF; verbatim answers aren't released (checked every kept codebook; no verbatim text fields). Answer keys can be built: word lists from the codebook, date from the interview date, president/VP by interview year.
 
 ## Environment
 - VS Code CLI isn't on PATH: `"/Users/averylee/Downloads/Visual Studio Code.app/Contents/Resources/app/bin/code"`.
