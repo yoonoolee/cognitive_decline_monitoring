@@ -7,8 +7,9 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
 - `data/raw/` is committed so teammates get the same data. The repo is private (HRS terms forbid redistributing the data); keep it private. The RAND `.dta` (1.7 GB) is stored with Git LFS (`.gitattributes`); all other files are under 100 MB.
 - Use only public HRS data (free account). No sensitive/restricted products (ADAMS, HCAP, Medicare linkage): no time for access applications.
 - No clinician feedback exists in public HRS data. Simulated clinician feedback is confirm/dismiss only, decided in code from the gold label; no written reasons.
-- Synthetic weekly data is generated entirely in code (no LLM): real HRS waves are fixed anchors; weekly Modified Hurd inputs are generated between them (quiz items follow the scenario's curve with per-patient random timing, noise, and practice effect; ADL/IADL, age, sex, education carry over from real waves); the ported Hurd formula is run on each week to get the weekly probability and yes/no gold label. Hurd's "change since previous wave" terms use the value ~104 weeks earlier. At real waves the port must reproduce the real `hurd_p` (validation check).
-- The weekly quiz must include every Hurd quiz input: immediate/delayed word recall, serial 7s, backwards count, date naming, scissors/cactus, president.
+- Synthetic monthly data is generated entirely in code (no LLM): real HRS waves are fixed anchors; monthly Modified Hurd inputs are generated between them (quiz items follow the scenario's curve with per-patient random timing, noise, and practice effect; ADL/IADL move between real-wave values along the same curve; age advances monthly; sex and education are fixed); the ported Hurd formula is run on each month to get the monthly probability and yes/no gold label. Hurd's "change since previous wave" terms use the value 24 months earlier (the previous real wave at real-wave months). At real waves the port must reproduce the real `hurd_p` (validation check).
+- Gold labels come from each patient's true (underlying) ability, not the observed check-in scores: noise, practice effect and bad months change the quiz answers but never the gold label.
+- The monthly quiz must include every Hurd quiz input: immediate/delayed word recall, serial 7s, backwards count, date naming, scissors/cactus, president.
 
 ## Reading the data
 - **RAND** (`data/raw/rand_hrs/randhrs1992_2022v2.dta`, 1.7 GB, ~22k columns): `pd.read_stata()`. Machine has 8 GB RAM, so don't load it whole; pass `columns=[...]`, or use `iterator=True` / `chunksize`.
@@ -56,6 +57,14 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
 - Interviewer checkboxes (no free text): `SD108M*` problems during word list, `SD191`/`SD354–357` used aid, `SD245M*`/`SD351M*` task problems, `SD171` assisted.
 - "Please specify" free text is not in the public data.
 - Actual responses exist only for word recall (word codes) and serial 7s (numbers said, `SD142–146` in 2022; 998 = DK, 999 = RF). Date naming, scissors/cactus, president/VP, and backwards count are only coded right/wrong/DK/RF; verbatim answers aren't released (checked every kept codebook; no verbatim text fields). Answer keys can be built: word lists from the codebook, date from the interview date, president/VP by interview year.
+
+## Synthetic data pipeline (run in order from the repo root)
+1. `scripts/build_patient_panel.py` → `data/processed/patient_waves.csv` (one row per person-wave, RAND + Gianattasio-Power; ~4 min, reads RAND in chunks).
+2. `scripts/validate_hurd.py`: checks `src/hurd.py` (Python port of Modified Hurd, self-respondent model) reproduces real `hurd_p`.
+3. `scripts/select_patients.py` → `data/processed/selected_patients.csv`. Eligible: 3+ labeled waves, never a proxy interview. Scenario rules in priority order: recovery (yes then no) → rapid (no→yes with a +0.30 probability jump) → slow (ends yes, rises ≥0.10, mostly upward, no +0.30 jump) → stable (always no, p < 0.10). 60 per scenario, 20 each short (3–4 waves) / medium (5–7) / long (8+). No person in two scenarios.
+4. `scripts/generate_monthly.py` → `data/synthetic/checkins.csv`, `patients.csv`. Answers come from `src/quiz.py`; every check-in is re-graded by the scorer and must match. Noise / practice / bad-month numbers are marked ASSUMPTION.
+5. `scripts/check_synthetic.py`: gold vs real labels at real waves, every-2-years realism comparison with real HRS, example plots.
+- `src/clinician.py`: simulated clinician confirm/dismiss from the gold label (optional error rate, default 0).
 
 ## Environment
 - VS Code CLI isn't on PATH: `"/Users/averylee/Downloads/Visual Studio Code.app/Contents/Resources/app/bin/code"`.

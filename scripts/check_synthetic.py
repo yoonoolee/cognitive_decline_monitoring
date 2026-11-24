@@ -19,6 +19,44 @@ ROOT = Path(__file__).resolve().parents[1]
 SYN = ROOT / "data/synthetic"
 
 
+def every_two_years(c):
+    """Realism check: take one synthetic check-in every 24 months (starting at month 12, so it
+    lands between real interviews) and compare to the same patients' real HRS interviews:
+    score levels, 2-year changes, and the share labeled dementia."""
+    sel = pd.read_csv(ROOT / "data/processed/selected_patients.csv", dtype={"hhid": str, "pn": str})
+    waves = pd.read_csv(ROOT / "data/processed/patient_waves.csv", dtype={"hhid": str, "pn": str})
+    real = waves.merge(sel[["patient_id", "hhid", "pn", "first_year", "last_year", "scenario"]], on=["hhid", "pn"])
+    real = real[real["year"].between(real["first_year"], real["last_year"]) & real["hurd_p"].notna()]
+    real = real.assign(
+        iword=real["imrc"], dword=real["dlrc"], ser7=real["ser7"],
+        date=real[["mo", "dy", "yr", "dw"]].sum(axis=1, min_count=4), dem=real["hurd_dem"],
+    ).sort_values(["patient_id", "year"])
+
+    syn = c[(c["month"] - 12) % 24 == 0].sort_values(["patient_id", "month"])
+    syn = syn.assign(
+        iword=syn["score_iword"], dword=syn["score_dword"], ser7=syn["score_ser7"],
+        date=syn[["score_mo", "score_dy", "score_yr", "score_dw"]].sum(axis=1), dem=syn["gold_dementia"],
+    )
+
+    cols = ["iword", "dword", "ser7", "date"]
+    rows = []
+    for name, d in [("real HRS", real), ("synthetic", syn)]:
+        ch = d.groupby("patient_id")[cols].diff()
+        r = {"data": name, "n": len(d)}
+        for k in cols:
+            r[f"{k} mean"] = d[k].mean()
+            r[f"{k} sd"] = d[k].std()
+            r[f"{k} 2yr-change sd"] = ch[k].std()
+        r["% dementia"] = 100 * d["dem"].mean()
+        rows.append(r)
+    t = pd.DataFrame(rows).set_index("data").T.round(2)
+    print("   every-2-years comparison, same 240 patients (synthetic sampled between real interviews):")
+    print(t.to_string(), "\n")
+    print("   % labeled dementia by scenario (real interviews vs synthetic every 2 years):")
+    print(pd.DataFrame({"real HRS": real.groupby("scenario")["dem"].mean() * 100,
+                        "synthetic": syn.groupby("scenario")["dem"].mean() * 100}).round(1).to_string(), "\n")
+
+
 def main():
     c = pd.read_csv(SYN / "checkins.csv")
     p = pd.read_csv(SYN / "patients.csv")
@@ -39,6 +77,8 @@ def main():
     diff = c.sort_values(["patient_id", "month"]).groupby("patient_id")["score_iword"].diff().abs()
     print(f"   mean month-to-month change in immediate recall: {diff.mean():.2f} words")
     print(f"   months with a 'bad month' dip: {c['bad_month'].mean():.1%};  months with a note: {(c['note'].fillna('') != '').mean():.1%}\n")
+
+    every_two_years(c)
 
     fig, axes = plt.subplots(4, 2, figsize=(11, 11), sharex=False)
     for row, (scen, grp) in enumerate(c.groupby("scenario")):
