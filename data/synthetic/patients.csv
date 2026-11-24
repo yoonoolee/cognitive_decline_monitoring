@@ -1,0 +1,241 @@
+patient_id,scenario,history,n_real_waves,n_months,birth_year,sex,education,raceeth,practice_strength
+P0000,rapid,long,8,174,1928,male,HS/GED,nh_white,0.268
+P0001,rapid,long,9,193,1933,female,HS/GED,nh_white,0.071
+P0002,rapid,long,8,169,1935,female,HS/GED,nh_white,0.463
+P0003,rapid,long,10,217,1929,male,HS/GED,nh_white,0.85
+P0004,rapid,long,9,197,1929,male,HS/GED,nh_white,0.643
+P0005,rapid,long,10,218,1931,male,less than HS,hispanic,0.89
+P0006,rapid,long,9,197,1933,female,less than HS,nh_black,0.534
+P0007,rapid,long,8,165,1935,male,less than HS,nh_white,0.195
+P0008,rapid,long,8,173,1932,female,HS/GED,nh_white,0.001
+P0009,rapid,long,8,174,1934,male,more than HS,nh_white,0.257
+P0010,rapid,long,9,220,1930,female,more than HS,nh_black,0.752
+P0011,rapid,long,10,223,1928,female,HS/GED,nh_white,0.772
+P0012,rapid,long,8,172,1921,female,HS/GED,nh_black,0.251
+P0013,rapid,long,9,204,1915,female,HS/GED,nh_white,0.557
+P0014,rapid,long,10,220,1920,female,HS/GED,nh_white,0.598
+P0015,rapid,long,8,166,1929,male,more than HS,nh_white,0.2
+P0016,rapid,long,10,223,1927,female,HS/GED,nh_white,0.495
+P0017,rapid,long,9,195,1924,male,HS/GED,nh_white,0.406
+P0018,rapid,long,8,178,1924,male,HS/GED,nh_white,0.349
+P0019,rapid,long,9,206,1929,female,HS/GED,hispanic,0.68
+P0020,rapid,medium,7,145,1936,male,HS/GED,nh_white,0.775
+P0021,rapid,medium,6,113,1940,female,more than HS,nh_white,0.468
+P0022,rapid,medium,7,146,1932,male,less than HS,nh_white,0.225
+P0023,rapid,medium,6,146,1936,male,more than HS,nh_white,0.561
+P0024,rapid,medium,7,141,1934,male,less than HS,nh_white,0.463
+P0025,rapid,medium,7,143,1938,female,less than HS,hispanic,0.724
+P0026,rapid,medium,5,96,1941,female,less than HS,nh_black,0.655
+P0027,rapid,medium,7,141,1937,male,less than HS,hispanic,0.562
+P0028,rapid,medium,5,103,1941,female,HS/GED,nh_black,0.321
+P0029,rapid,medium,5,97,1941,male,HS/GED,hispanic,0.411
+P0030,rapid,medium,5,97,1919,male,more than HS,nh_white,0.909
+P0031,rapid,medium,5,95,1919,female,more than HS,nh_white,0.272
+P0032,rapid,medium,5,131,1918,female,HS/GED,nh_white,0.319
+P0033,rapid,medium,5,99,1921,female,more than HS,nh_white,0.379
+P0034,rapid,medium,5,100,1913,female,HS/GED,nh_white,0.731
+P0035,rapid,medium,7,148,1920,female,HS/GED,nh_white,0.478
+P0036,rapid,medium,5,99,1915,male,HS/GED,nh_white,0.26
+P0037,rapid,medium,6,200,1929,female,HS/GED,nh_white,0.621
+P0038,rapid,medium,7,181,1925,female,HS/GED,nh_white,0.561
+P0039,rapid,medium,7,142,1927,male,less than HS,nh_white,0.973
+P0040,rapid,short,3,70,1931,female,HS/GED,nh_white,0.504
+P0041,rapid,short,3,50,1935,female,more than HS,nh_black,0.854
+P0042,rapid,short,4,98,1928,male,HS/GED,nh_white,0.565
+P0043,rapid,short,3,56,1934,female,HS/GED,nh_white,0.381
+P0044,rapid,short,4,148,1937,female,HS/GED,nh_white,0.077
+P0045,rapid,short,4,77,1940,female,HS/GED,nh_white,0.204
+P0046,rapid,short,3,45,1946,male,HS/GED,nh_white,0.704
+P0047,rapid,short,3,51,1945,male,HS/GED,hispanic,0.482
+P0048,rapid,short,4,75,1942,male,HS/GED,nh_white,0.479
+P0049,rapid,short,3,51,1942,female,more than HS,nh_white,0.712
+P0050,rapid,short,3,49,1912,male,HS/GED,nh_white,0.315
+P0051,rapid,short,3,49,1921,female,less than HS,nh_white,0.745
+P0052,rapid,short,3,49,1914,female,less than HS,nh_white,0.654
+P0053,rapid,short,4,74,1915,female,HS/GED,nh_white,0.111
+P0054,rapid,short,4,76,1918,female,HS/GED,nh_white,0.021
+P0055,rapid,short,3,53,1935,female,less than HS,nh_white,0.536
+P0056,rapid,short,3,43,1913,female,HS/GED,nh_white,0.14
+P0057,rapid,short,4,79,1913,female,HS/GED,nh_white,0.04
+P0058,rapid,short,4,120,1930,male,more than HS,nh_white,0.22
+P0059,rapid,short,4,128,1924,male,HS/GED,nh_white,0.493
+P0060,recovery,long,8,171,1935,female,less than HS,nh_black,0.541
+P0061,recovery,long,9,193,1933,male,less than HS,nh_white,0.114
+P0062,recovery,long,10,215,1932,male,HS/GED,nh_white,0.233
+P0063,recovery,long,9,192,1931,male,HS/GED,nh_white,0.935
+P0064,recovery,long,9,201,1933,female,HS/GED,nh_white,0.633
+P0065,recovery,long,8,167,1934,male,less than HS,nh_white,0.215
+P0066,recovery,long,9,198,1926,male,less than HS,nh_white,0.587
+P0067,recovery,long,8,168,1935,female,less than HS,nh_black,0.806
+P0068,recovery,long,11,240,1920,female,HS/GED,nh_black,0.95
+P0069,recovery,long,8,169,1919,female,HS/GED,nh_white,0.892
+P0070,recovery,long,11,241,1928,female,HS/GED,nh_white,0.736
+P0071,recovery,long,10,215,1925,female,less than HS,nh_white,0.555
+P0072,recovery,long,10,218,1923,female,HS/GED,nh_white,0.274
+P0073,recovery,long,11,243,1926,female,HS/GED,hispanic,0.934
+P0074,recovery,long,9,193,1923,male,less than HS,hispanic,0.455
+P0075,recovery,long,9,203,1929,female,more than HS,nh_white,0.558
+P0076,recovery,long,11,242,1928,female,HS/GED,nh_black,0.257
+P0077,recovery,long,8,166,1924,male,less than HS,nh_white,0.858
+P0078,recovery,long,10,217,1927,female,HS/GED,nh_white,0.936
+P0079,recovery,long,9,194,1926,female,HS/GED,nh_white,0.224
+P0080,recovery,medium,6,128,1934,male,HS/GED,nh_white,0.467
+P0081,recovery,medium,7,147,1937,female,HS/GED,nh_white,0.194
+P0082,recovery,medium,5,96,1938,female,more than HS,nh_white,0.828
+P0083,recovery,medium,7,150,1937,female,HS/GED,hispanic,0.832
+P0084,recovery,medium,5,97,1918,male,less than HS,nh_white,0.853
+P0085,recovery,medium,6,123,1937,male,less than HS,nh_black,0.993
+P0086,recovery,medium,6,118,1938,female,less than HS,hispanic,0.031
+P0087,recovery,medium,6,112,1940,female,HS/GED,nh_white,0.105
+P0088,recovery,medium,7,141,1935,male,less than HS,nh_black,0.114
+P0089,recovery,medium,7,149,1937,female,less than HS,nh_white,0.456
+P0090,recovery,medium,5,97,1918,male,HS/GED,nh_white,0.295
+P0091,recovery,medium,5,100,1918,female,HS/GED,nh_white,0.037
+P0092,recovery,medium,7,150,1921,male,less than HS,hispanic,0.813
+P0093,recovery,medium,5,98,1911,female,less than HS,nh_black,0.643
+P0094,recovery,medium,6,130,1919,female,HS/GED,nh_white,0.894
+P0095,recovery,medium,6,123,1924,female,HS/GED,nh_white,0.38
+P0096,recovery,medium,5,96,1930,female,HS/GED,nh_white,0.785
+P0097,recovery,medium,7,143,1927,female,less than HS,hispanic,0.491
+P0098,recovery,medium,5,98,1930,female,HS/GED,nh_white,0.449
+P0099,recovery,medium,7,170,1927,female,more than HS,nh_white,0.582
+P0100,recovery,short,4,68,1944,female,more than HS,hispanic,0.325
+P0101,recovery,short,4,70,1936,female,less than HS,nh_black,0.019
+P0102,recovery,short,4,72,1941,female,less than HS,nh_black,0.224
+P0103,recovery,short,4,80,1943,female,HS/GED,nh_black,0.915
+P0104,recovery,short,3,53,1911,female,HS/GED,nh_white,0.261
+P0105,recovery,short,4,97,1924,female,less than HS,nh_white,0.557
+P0106,recovery,short,4,72,1920,male,less than HS,nh_white,0.499
+P0107,recovery,short,4,73,1908,male,HS/GED,nh_white,0.333
+P0108,recovery,short,4,74,1922,female,less than HS,nh_black,0.266
+P0109,recovery,short,3,49,1918,female,more than HS,nh_white,0.152
+P0110,recovery,short,4,74,1921,female,less than HS,nh_white,0.077
+P0111,recovery,short,4,75,1914,female,HS/GED,nh_white,0.772
+P0112,recovery,short,3,48,1919,male,less than HS,hispanic,0.943
+P0113,recovery,short,4,78,1912,male,HS/GED,nh_white,0.163
+P0114,recovery,short,3,50,1915,male,less than HS,nh_white,0.279
+P0115,recovery,short,4,75,1917,female,less than HS,hispanic,0.255
+P0116,recovery,short,3,50,1923,male,less than HS,hispanic,0.547
+P0117,recovery,short,3,78,1925,female,HS/GED,nh_white,0.945
+P0118,recovery,short,3,51,1925,female,less than HS,nh_white,0.305
+P0119,recovery,short,4,69,1933,male,less than HS,nh_black,0.539
+P0120,slow,long,8,167,1919,male,more than HS,nh_white,0.642
+P0121,slow,long,8,171,1932,female,HS/GED,nh_white,0.924
+P0122,slow,long,9,193,1931,male,HS/GED,nh_white,0.228
+P0123,slow,long,10,215,1930,male,HS/GED,nh_white,0.615
+P0124,slow,long,10,222,1931,male,HS/GED,nh_white,0.119
+P0125,slow,long,8,167,1934,male,more than HS,nh_white,0.209
+P0126,slow,long,9,189,1933,male,HS/GED,hispanic,0.745
+P0127,slow,long,8,197,1932,female,HS/GED,nh_white,0.939
+P0128,slow,long,10,217,1926,female,HS/GED,nh_white,0.506
+P0129,slow,long,8,169,1921,female,more than HS,nh_white,0.038
+P0130,slow,long,9,197,1922,male,more than HS,nh_white,0.424
+P0131,slow,long,8,175,1921,female,HS/GED,nh_white,0.805
+P0132,slow,long,9,189,1931,female,more than HS,nh_white,0.345
+P0133,slow,long,9,200,1928,male,less than HS,nh_white,0.035
+P0134,slow,long,9,248,1928,female,HS/GED,nh_white,0.87
+P0135,slow,long,8,169,1925,male,less than HS,nh_black,0.736
+P0136,slow,long,9,195,1925,male,more than HS,nh_white,0.165
+P0137,slow,long,8,168,1927,male,HS/GED,nh_white,0.661
+P0138,slow,long,9,192,1930,male,more than HS,nh_white,0.241
+P0139,slow,long,11,242,1926,female,more than HS,nh_white,0.907
+P0140,slow,medium,6,118,1939,male,HS/GED,nh_white,0.619
+P0141,slow,medium,6,121,1933,male,HS/GED,nh_white,0.152
+P0142,slow,medium,6,122,1938,female,HS/GED,nh_white,0.941
+P0143,slow,medium,6,120,1934,male,more than HS,nh_white,0.453
+P0144,slow,medium,6,123,1935,male,more than HS,nh_white,0.314
+P0145,slow,medium,6,131,1935,female,less than HS,nh_black,0.422
+P0146,slow,medium,7,149,1936,male,more than HS,nh_white,0.163
+P0147,slow,medium,5,99,1941,male,HS/GED,nh_white,0.849
+P0148,slow,medium,5,92,1938,male,less than HS,nh_white,0.667
+P0149,slow,medium,5,100,1916,female,HS/GED,nh_white,0.505
+P0150,slow,medium,6,153,1918,female,more than HS,nh_white,0.785
+P0151,slow,medium,6,127,1916,male,HS/GED,nh_white,0.674
+P0152,slow,medium,6,125,1919,female,more than HS,nh_white,0.411
+P0153,slow,medium,7,145,1915,female,HS/GED,nh_white,0.253
+P0154,slow,medium,5,95,1921,male,HS/GED,nh_white,0.49
+P0155,slow,medium,5,93,1923,male,HS/GED,nh_white,0.107
+P0156,slow,medium,5,96,1922,female,less than HS,nh_white,0.034
+P0157,slow,medium,6,124,1918,female,HS/GED,nh_white,0.459
+P0158,slow,medium,5,94,1927,female,more than HS,hispanic,0.652
+P0159,slow,medium,5,96,1928,male,less than HS,nh_white,0.01
+P0160,slow,short,4,121,1931,male,less than HS,nh_white,0.169
+P0161,slow,short,3,49,1937,female,HS/GED,nh_white,0.427
+P0162,slow,short,3,52,1944,female,HS/GED,nh_white,0.009
+P0163,slow,short,3,51,1944,female,less than HS,hispanic,0.921
+P0164,slow,short,4,77,1934,male,less than HS,nh_white,0.029
+P0165,slow,short,3,44,1932,male,less than HS,nh_black,0.445
+P0166,slow,short,4,78,1935,female,less than HS,nh_white,0.739
+P0167,slow,short,3,48,1937,male,HS/GED,nh_white,0.515
+P0168,slow,short,3,47,1937,male,HS/GED,nh_white,0.569
+P0169,slow,short,4,74,1916,female,less than HS,nh_white,0.344
+P0170,slow,short,4,153,1922,male,HS/GED,nh_white,0.255
+P0171,slow,short,4,76,1921,female,less than HS,nh_white,0.012
+P0172,slow,short,4,74,1920,male,HS/GED,nh_white,0.392
+P0173,slow,short,4,73,1919,male,less than HS,nh_white,0.153
+P0174,slow,short,3,51,1921,female,less than HS,nh_black,0.365
+P0175,slow,short,3,49,1917,female,HS/GED,nh_white,0.848
+P0176,slow,short,3,52,1905,female,less than HS,nh_white,0.029
+P0177,slow,short,4,69,1907,male,less than HS,nh_white,0.177
+P0178,slow,short,3,51,1926,female,HS/GED,nh_white,0.684
+P0179,slow,short,3,53,1926,male,less than HS,nh_white,0.093
+P0180,stable,long,8,168,1936,male,more than HS,nh_black,0.458
+P0181,stable,long,8,169,1935,female,less than HS,nh_white,0.271
+P0182,stable,long,8,168,1934,female,more than HS,nh_white,0.3
+P0183,stable,long,8,164,1935,male,HS/GED,nh_white,0.542
+P0184,stable,long,9,191,1933,female,HS/GED,nh_white,0.16
+P0185,stable,long,9,199,1931,female,HS/GED,nh_white,0.81
+P0186,stable,long,10,214,1932,male,more than HS,nh_white,0.964
+P0187,stable,long,8,169,1935,male,HS/GED,nh_white,0.955
+P0188,stable,long,9,191,1933,female,HS/GED,nh_white,0.611
+P0189,stable,long,8,172,1935,female,more than HS,nh_white,0.387
+P0190,stable,long,8,168,1935,female,HS/GED,nh_white,0.495
+P0191,stable,long,9,194,1932,male,HS/GED,hispanic,0.448
+P0192,stable,long,8,175,1935,female,more than HS,nh_white,0.744
+P0193,stable,long,10,219,1931,female,more than HS,nh_white,0.259
+P0194,stable,long,10,211,1932,female,more than HS,nh_white,0.928
+P0195,stable,long,8,164,1926,female,more than HS,nh_white,0.132
+P0196,stable,long,10,221,1929,female,less than HS,hispanic,0.756
+P0197,stable,long,10,217,1926,male,HS/GED,nh_white,0.204
+P0198,stable,long,10,212,1929,female,HS/GED,nh_white,0.129
+P0199,stable,long,8,170,1929,female,more than HS,nh_white,0.256
+P0200,stable,medium,5,101,1936,male,HS/GED,nh_white,0.457
+P0201,stable,medium,6,121,1938,female,HS/GED,nh_white,0.167
+P0202,stable,medium,5,94,1942,female,HS/GED,nh_white,0.182
+P0203,stable,medium,7,146,1937,male,more than HS,nh_white,0.175
+P0204,stable,medium,5,99,1938,female,more than HS,nh_white,0.932
+P0205,stable,medium,7,143,1933,male,more than HS,nh_white,0.925
+P0206,stable,medium,5,98,1942,female,less than HS,nh_white,0.37
+P0207,stable,medium,5,100,1940,female,HS/GED,nh_white,0.363
+P0208,stable,medium,6,147,1938,female,more than HS,nh_white,0.724
+P0209,stable,medium,7,141,1931,male,HS/GED,nh_white,0.924
+P0210,stable,medium,6,121,1937,female,HS/GED,nh_white,0.266
+P0211,stable,medium,6,134,1936,male,more than HS,nh_white,0.63
+P0212,stable,medium,5,119,1940,male,more than HS,nh_white,0.327
+P0213,stable,medium,6,115,1939,female,less than HS,nh_black,0.218
+P0214,stable,medium,6,119,1932,female,HS/GED,nh_white,0.841
+P0215,stable,medium,6,144,1937,male,more than HS,nh_white,0.382
+P0216,stable,medium,6,114,1939,female,HS/GED,nh_white,0.216
+P0217,stable,medium,6,116,1921,female,more than HS,nh_black,0.393
+P0218,stable,medium,5,92,1938,female,HS/GED,nh_white,0.969
+P0219,stable,medium,5,98,1929,female,more than HS,hispanic,0.126
+P0220,stable,short,3,74,1943,female,HS/GED,nh_white,0.734
+P0221,stable,short,4,75,1936,female,HS/GED,nh_white,0.691
+P0222,stable,short,4,80,1939,male,HS/GED,nh_white,0.275
+P0223,stable,short,3,50,1934,female,HS/GED,nh_white,0.449
+P0224,stable,short,4,72,1941,female,more than HS,nh_black,0.955
+P0225,stable,short,4,73,1943,male,HS/GED,nh_white,0.872
+P0226,stable,short,4,74,1927,male,less than HS,nh_white,0.631
+P0227,stable,short,3,43,1939,female,HS/GED,nh_white,0.135
+P0228,stable,short,4,72,1941,female,HS/GED,nh_black,0.288
+P0229,stable,short,4,77,1936,female,HS/GED,nh_white,0.089
+P0230,stable,short,4,97,1942,female,more than HS,nh_white,0.258
+P0231,stable,short,3,74,1938,female,HS/GED,nh_white,0.175
+P0232,stable,short,3,51,1937,female,HS/GED,hispanic,0.581
+P0233,stable,short,4,78,1942,female,more than HS,nh_white,0.278
+P0234,stable,short,4,76,1944,female,HS/GED,nh_white,0.721
+P0235,stable,short,4,69,1919,male,more than HS,nh_white,0.791
+P0236,stable,short,3,49,1919,female,HS/GED,nh_black,0.433
+P0237,stable,short,3,54,1923,female,HS/GED,nh_white,0.345
+P0238,stable,short,4,72,1927,female,HS/GED,nh_white,0.468
+P0239,stable,short,4,76,1927,female,HS/GED,nh_white,0.045

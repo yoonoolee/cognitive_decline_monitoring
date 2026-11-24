@@ -1,0 +1,209 @@
+"""Step 4: fill in monthly check-ins between each selected patient's real HRS interviews.
+
+Reads data/processed/{patient_waves,selected_patients}.csv.
+Writes data/synthetic/checkins.csv (one row per patient per month) and data/synthetic/patients.csv.
+
+How one patient is built
+  1. Real interviews are anchors. At each anchor the patient's TRUE ability on every quiz item
+     equals their real HRS result.
+  2. Between two anchors, true ability moves from one real value to the next along a curve set by
+     the scenario (straight line for stable/slow; a steep S-curve at a random month for rapid; a
+     gentler S-curve at a random month for recovery). Timing is random per patient and per gap.
+  3. The OBSERVED check-in = true ability + practice effect + month-to-month noise (+ a "bad month"
+     dip now and then, with a note). Answers are written to hit the observed scores, and the scorer
+     re-grades them; generation fails if any check-in doesn't match.
+  4. GOLD label = Modified Hurd run on TRUE ability (not the noisy observed scores), with "change"
+     terms against 24 months earlier (against the previous real interview at anchor months). So at
+     real interviews the gold label reproduces the real HRS label, and practice effect, noise and
+     bad months never change the truth.
+
+All numbers marked ASSUMPTION are placeholders to calibrate from the literature / HRS.
+"""
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from hurd import CHANGE_ITEMS, hurd_label, hurd_probability, level_inputs, raceeth  # noqa: E402
+from quiz import answer_key, score_answers, simulate_answers  # noqa: E402
+
+SEED = 290
+LAG_MONTHS = 24
+
+# Items we track. Counts: iword/dword 0-10, ser7 0-5. The rest are 0/1 (true value = probability).
+COUNT_ITEMS = {"iword": 10, "dword": 10, "ser7": 5}
+BINARY_ITEMS = ["mo", "dy", "yr", "dw", "bwc1", "scis", "cact", "pres", "vp"]
+ADL_ITEMS = ["adl", "iadl"]
+
+# ASSUMPTION: month-to-month noise (SD, in points) on count items
+NOISE_SD = {"iword": 1.0, "dword": 1.2, "ser7": 0.6}
+# ASSUMPTION: max practice gain (points) after many monthly check-ins; per-patient strength ~ U(0, 1)
+PRACTICE_MAX = {"iword": 0.8, "dword": 0.8, "ser7": 0.3}
+PRACTICE_TAU = 6.0  # months to reach ~63% of the max gain
+# ASSUMPTION: bad months
+BAD_MONTH_RATE = 0.03
+BAD_NOTES = ["slept badly last night", "had a bad cold this week", "stressful week, family in town",
+             "started a new medication", "felt very tired today"]
+NEUTRAL_NOTES = ["went for a walk with a friend", "feeling good", "busy week", "visited grandkids",
+                 "garden is doing well"]
+NEUTRAL_NOTE_RATE = 0.05
+FALSE_ALARM_NOTE_RATE = 0.02  # a "bad" note on a month with no actual dip
+
+
+def curve(u, scenario, rng):
+    """Fraction of the way from one anchor to the next at relative time u in [0, 1]."""
+    if scenario in ("stable", "slow"):
+        return u
+    center = rng.uniform(0.2, 0.8)
+    steep = rng.uniform(12, 25) if scenario == "rapid" else rng.uniform(6, 12)
+    lo, hi = 1 / (1 + np.exp(steep * center)), 1 / (1 + np.exp(-steep * (1 - center)))
+    return (1 / (1 + np.exp(-steep * (u - center))) - lo) / (hi - lo)
+
+
+def month_of(row):
+    m = row["iwendm"] if 1 <= row["iwendm"] <= 12 else 6
+    y = row["iwendy"] if row["iwendy"] > 1900 else row["year"]
+    return int(y) * 12 + int(m) - 1
+
+
+def true_trajectory(anchors, scenario, rng):
+    """Monthly true values for every tracked item, from the first to the last anchor."""
+    t = anchors["t"].to_numpy()
+    grid = np.arange(t[0], t[-1] + 1)
+    out = {"t": grid}
+    seg = np.searchsorted(t, grid, side="right") - 1
+    seg = np.clip(seg, 0, len(t) - 2)
+    u = (grid - t[seg]) / np.maximum(t[seg + 1] - t[seg], 1)
+    f = np.empty_like(u, dtype=float)
+    for s in range(len(t) - 1):
+        m = seg == s
+        f[m] = curve(u[m], scenario, rng)
+    for k in list(COUNT_ITEMS) + BINARY_ITEMS + ADL_ITEMS + ["age"]:
+        v = anchors[k].to_numpy(dtype=float)
+        out[k] = v[seg] + (v[seg + 1] - v[seg]) * (u if k == "age" else f)
+    return pd.DataFrame(out)
+
+
+def hurd_inputs(cur, lag, static):
+    x = {k: cur[k] for k in ["adl", "iadl", "bwc1", "ser7", "scis", "cact", "pres", "iword", "dword"]}
+    x["date_recall"] = cur[["mo", "dy", "yr", "dw"]].sum(axis=1)
+    lag_dr = lag[["mo", "dy", "yr", "dw"]].sum(axis=1)
+    for k in CHANGE_ITEMS:
+        x[f"{k}_ch"] = x[k] - (lag_dr if k == "date_recall" else lag[k]).to_numpy()
+    age = cur["age"].to_numpy()
+    x.update(age75=((age >= 75) & (age < 80)) * 1.0, age80=((age >= 80) & (age < 85)) * 1.0,
+             age85=((age >= 85) & (age < 90)) * 1.0, age90=(age >= 90) * 1.0)
+    x.update(static)
+    return x
+
+
+def build_patient(pid, sel, waves, rng):
+    w = waves.copy()
+    w["t"] = w.apply(month_of, axis=1)
+    lv = level_inputs(w)
+    w = w.assign(adl=lv["adl"], iadl=lv["iadl"], bwc1=lv["bwc1"], iword=lv["iword"],
+                 dword=lv["dword"], age=w["agey_e"])
+    w["vp"] = w["vp"].where(w["vp"].isin([0, 1]), w["pres"])
+    need = list(COUNT_ITEMS) + BINARY_ITEMS + ADL_ITEMS + ["age"]
+    w = w[(w["proxy"] == 0) & w[need].notna().all(axis=1) & (w["year"] <= sel["last_year"])]
+    w = w.sort_values("t").drop_duplicates("t")
+    before = w[w["year"] < sel["first_year"]].tail(1)  # previous interview, for the first lag
+    labeled = w[w["year"] >= sel["first_year"]]
+    anchors = pd.concat([before, labeled])
+
+    traj = true_trajectory(anchors, sel["scenario"], rng)
+    first_t = labeled["t"].iloc[0]
+    cur = traj[traj["t"] >= first_t].reset_index(drop=True)
+
+    # Lag values: previous real interview at anchors, otherwise 24 months earlier
+    idx = traj.set_index("t")
+    lag_t = np.maximum(cur["t"] - LAG_MONTHS, traj["t"].iloc[0])
+    anchor_ts = anchors["t"].to_numpy()
+    is_anchor = cur["t"].isin(labeled["t"]).to_numpy()
+    for i in np.where(is_anchor)[0]:
+        lag_t.iloc[i] = anchor_ts[np.searchsorted(anchor_ts, cur["t"].iloc[i]) - 1]
+    lag = idx.loc[lag_t].reset_index(drop=True)
+
+    static = {"hsged": float(sel["raedegrm"] in (1, 2, 3)), "gths": float(sel["raedegrm"] in (4, 5, 6, 7, 8)),
+              "female": float(sel["rasex"] == 2)}
+    gold_p = hurd_probability(hurd_inputs(cur, lag, static))
+    gold_dem = hurd_label(gold_p, [sel["raceeth"]] * len(cur))
+
+    real_p = labeled.set_index("t")["hurd_p"]
+    practice_strength = rng.uniform(0, 1)
+    rows = []
+    for i, r in cur.iterrows():
+        t = int(r["t"])
+        date = dt.date(t // 12, t % 12 + 1, int(rng.integers(1, 29)))
+        key = answer_key(date, i)
+        bad = rng.random() < BAD_MONTH_RATE
+        obs = {}
+        for k, hi in COUNT_ITEMS.items():
+            practice = PRACTICE_MAX[k] * practice_strength * (1 - np.exp(-i / PRACTICE_TAU))
+            v = r[k] + practice + rng.normal(0, NOISE_SD[k]) - (2 if bad and k != "ser7" else 0)
+            obs[k] = int(np.clip(np.rint(v), 0, hi))
+        for k in ["mo", "dy", "yr", "dw", "scis", "cact", "pres", "vp"]:
+            obs[k] = int(rng.random() < r[k])
+        if bad:
+            obs[str(rng.choice(["mo", "dy", "dw"]))] = 0
+        obs["bwc20"] = 2 if rng.random() < r["bwc1"] else int(rng.random() < 0.5)
+
+        ans = simulate_answers(rng, key, obs)
+        scored = score_answers(key, ans)
+        assert scored == obs, (pid, i, scored, obs)
+
+        if bad:
+            note = str(rng.choice(BAD_NOTES))
+        elif rng.random() < FALSE_ALARM_NOTE_RATE:
+            note = str(rng.choice(BAD_NOTES))
+        elif rng.random() < NEUTRAL_NOTE_RATE:
+            note = str(rng.choice(NEUTRAL_NOTES))
+        else:
+            note = ""
+        rows.append({
+            "patient_id": pid, "month": i, "date": date.isoformat(), "is_real_wave": bool(is_anchor[i]),
+            "note": note, "answers": json.dumps(ans), "answer_key": json.dumps(key),
+            **{f"score_{k}": v for k, v in scored.items()},
+            "gold_p": float(gold_p[i]), "gold_dementia": int(gold_dem[i]),
+            "real_hurd_p": float(real_p.get(t, np.nan)), "bad_month": bad,
+        })
+    return rows, practice_strength
+
+
+def main():
+    waves = pd.read_csv(ROOT / "data/processed/patient_waves.csv", dtype={"hhid": str, "pn": str})
+    sel = pd.read_csv(ROOT / "data/processed/selected_patients.csv", dtype={"hhid": str, "pn": str})
+    bg = waves.drop_duplicates(["hhid", "pn"])[["hhid", "pn", "rasex", "raedegrm", "rahispan", "raracem", "rabyear"]]
+    bg = bg.assign(raceeth=raceeth(bg))
+    sel = sel.merge(bg, on=["hhid", "pn"], how="left")
+    by_person = {k: g for k, g in waves.groupby(["hhid", "pn"])}
+
+    rng = np.random.default_rng(SEED)
+    all_rows, patients = [], []
+    for _, s in sel.iterrows():
+        rows, ps = build_patient(s["patient_id"], s, by_person[(s["hhid"], s["pn"])], rng)
+        all_rows += rows
+        patients.append({
+            "patient_id": s["patient_id"], "scenario": s["scenario"], "history": s["history"],
+            "n_real_waves": s["n_waves"], "n_months": len(rows), "birth_year": int(s["rabyear"]),
+            "sex": "female" if s["rasex"] == 2 else "male",
+            "education": "less than HS" if s["raedegrm"] == 0 else "HS/GED" if s["raedegrm"] in (1, 2, 3) else "more than HS",
+            "raceeth": s["raceeth"], "practice_strength": round(ps, 3),
+        })
+
+    out = ROOT / "data/synthetic"
+    out.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(patients).to_csv(out / "patients.csv", index=False)
+    df = pd.DataFrame(all_rows)
+    df.to_csv(out / "checkins.csv", index=False)
+    print(f"wrote data/synthetic/checkins.csv: {len(df):,} monthly check-ins for {len(patients)} patients "
+          f"(every check-in re-scored by the scorer and matched)")
+
+
+if __name__ == "__main__":
+    main()
