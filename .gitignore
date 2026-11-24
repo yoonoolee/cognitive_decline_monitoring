@@ -8,3 +8,6 @@ __pycache__/
 
 # Editor
 .history/
+
+# Harness outputs and LLM cache (regenerate with scripts/run_harness.py)
+data/outputs/
