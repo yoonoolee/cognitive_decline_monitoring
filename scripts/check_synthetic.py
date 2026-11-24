@@ -50,7 +50,7 @@ def every_two_years(c):
         r["% dementia"] = 100 * d["dem"].mean()
         rows.append(r)
     t = pd.DataFrame(rows).set_index("data").T.round(2)
-    print("   every-2-years comparison, same 240 patients (synthetic sampled between real interviews):")
+    print("   every-2-years comparison, same patients (synthetic sampled between real interviews):")
     print(t.to_string(), "\n")
     print("   % labeled dementia by scenario (real interviews vs synthetic every 2 years):")
     print(pd.DataFrame({"real HRS": real.groupby("scenario")["dem"].mean() * 100,
@@ -58,7 +58,9 @@ def every_two_years(c):
 
 
 def main():
-    c = pd.read_csv(SYN / "checkins.csv")
+    # Skip the big answer columns to keep memory low
+    skip = {"answers", "answer_key"}
+    c = pd.concat(pd.read_csv(f, usecols=lambda col: col not in skip) for f in sorted(SYN.glob("checkins_*.csv.gz")))
     p = pd.read_csv(SYN / "patients.csv")
     c = c.merge(p[["patient_id", "scenario", "history"]], on="patient_id")
 

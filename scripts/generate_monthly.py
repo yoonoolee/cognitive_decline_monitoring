@@ -1,7 +1,7 @@
 """Step 4: fill in monthly check-ins between each selected patient's real HRS interviews.
 
 Reads data/processed/{patient_waves,selected_patients}.csv.
-Writes data/synthetic/checkins.csv (one row per patient per month) and data/synthetic/patients.csv.
+Writes data/synthetic/checkins_<scenario>.csv.gz (one row per patient per month) and data/synthetic/patients.csv.\nRead all check-ins with: pd.concat(pd.read_csv(f) for f in Path('data/synthetic').glob('checkins_*.csv.gz'))
 
 How one patient is built
   1. Real interviews are anchors. At each anchor the patient's TRUE ability on every quiz item
@@ -115,6 +115,8 @@ def build_patient(pid, sel, waves, rng):
     before = w[w["year"] < sel["first_year"]].tail(1)  # previous interview, for the first lag
     labeled = w[w["year"] >= sel["first_year"]]
     anchors = pd.concat([before, labeled])
+    if len(labeled) < 2:
+        return None, None  # too few complete real interviews to fill between (rare: missing quiz items)
 
     traj = true_trajectory(anchors, sel["scenario"], rng)
     first_t = labeled["t"].iloc[0]
@@ -183,27 +185,42 @@ def main():
     sel = sel.merge(bg, on=["hhid", "pn"], how="left")
     by_person = {k: g for k, g in waves.groupby(["hhid", "pn"])}
 
-    rng = np.random.default_rng(SEED)
-    all_rows, patients = [], []
-    for _, s in sel.iterrows():
-        rows, ps = build_patient(s["patient_id"], s, by_person[(s["hhid"], s["pn"])], rng)
-        all_rows += rows
-        patients.append({
-            "patient_id": s["patient_id"], "scenario": s["scenario"], "history": s["history"],
-            "n_real_waves": s["n_waves"], "n_months": len(rows), "birth_year": int(s["rabyear"]),
-            "sex": "female" if s["rasex"] == 2 else "male",
-            "education": "less than HS" if s["raedegrm"] == 0 else "HS/GED" if s["raedegrm"] in (1, 2, 3) else "more than HS",
-            "raceeth": s["raceeth"], "practice_strength": round(ps, 3),
-        })
-
     out = ROOT / "data/synthetic"
     out.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(patients).to_csv(out / "patients.csv", index=False)
-    df = pd.DataFrame(all_rows)
-    df.to_csv(out / "checkins.csv", index=False)
-    print(f"wrote data/synthetic/checkins.csv: {len(df):,} monthly check-ins for {len(patients)} patients "
-          f"(every check-in re-scored by the scorer and matched)")
+    old = out / "checkins.csv"
+    if old.exists():
+        old.unlink()  # replaced by one compressed file per scenario
 
+    patients, total, skipped = [], 0, []
+    # One gzip CSV per scenario keeps each file under GitHub's 100 MB limit.
+    for scen, group in sel.groupby("scenario", sort=True):
+        path = out / f"checkins_{scen}.csv.gz"
+        first = True
+        for _, s in group.iterrows():
+            # Seed per patient, so a patient's data doesn't depend on who else was generated
+            rng = np.random.default_rng([SEED, int(s["patient_id"][1:])])
+            rows, ps = build_patient(s["patient_id"], s, by_person[(s["hhid"], s["pn"])], rng)
+            if rows is None:
+                skipped.append(s["patient_id"])
+                continue
+            pd.DataFrame(rows).to_csv(path, mode="wt" if first else "at", header=first,
+                                      index=False, compression="gzip")
+            first = False
+            total += len(rows)
+            patients.append({
+                "patient_id": s["patient_id"], "scenario": s["scenario"], "history": s["history"],
+                "balanced": bool(s["balanced"]), "eval_subset": bool(s["eval_subset"]),
+                "n_real_waves": s["n_waves"], "n_months": len(rows), "birth_year": int(s["rabyear"]),
+                "sex": "female" if s["rasex"] == 2 else "male",
+                "education": "less than HS" if s["raedegrm"] == 0 else "HS/GED" if s["raedegrm"] in (1, 2, 3) else "more than HS",
+                "raceeth": s["raceeth"], "practice_strength": round(ps, 3),
+            })
+        print(f"  {scen}: {len(group)} patients -> {path.relative_to(ROOT)}")
+
+    pd.DataFrame(patients).to_csv(out / "patients.csv", index=False)
+    print(f"skipped {len(skipped)} patients with fewer than 2 complete real interviews: {skipped}")
+    print(f"wrote {total:,} monthly check-ins for {len(patients)} patients "
+          f"(every check-in re-scored by the scorer and matched)")
 
 if __name__ == "__main__":
     main()
