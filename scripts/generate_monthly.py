@@ -42,9 +42,13 @@ ADL_ITEMS = ["adl", "iadl"]
 
 # ASSUMPTION: month-to-month noise (SD, in points) on count items
 NOISE_SD = {"iword": 1.0, "dword": 1.2, "ser7": 0.6}
-# ASSUMPTION: max practice gain (points) after many monthly check-ins; per-patient strength ~ U(0, 1)
-PRACTICE_MAX = {"iword": 0.8, "dword": 0.8, "ser7": 0.3}
-PRACTICE_TAU = 6.0  # months to reach ~63% of the max gain
+# Practice effect (see practice_gain below for the sources behind each choice)
+PRACTICE_ITEMS = ["iword", "dword", "ser7"]  # count tasks; the 0/1 items are near ceiling
+PRACTICE_PLATEAU_SD = 0.50  # long-run gain, in SDs of the real HRS score (Goldberg 2015 0.25 SD; Gross 2015 0.60 SD)
+PRACTICE_TAU = 2.0 / np.log(2)  # half the plateau (0.25 SD) after 2 prior tests, i.e. by the 3rd (Goldberg 2015)
+PRACTICE_STRENGTH = (0.5, 1.5)  # ASSUMPTION: per-patient multiplier, uniform; mean 1
+# Real HRS SD of each score (self-respondents with a Hurd label, i.e. age 70+); filled in main()
+ITEM_SD = {}
 # ASSUMPTION: bad months
 BAD_MONTH_RATE = 0.03
 BAD_NOTES = ["slept badly last night", "had a bad cold this week", "stressful week, family in town",
@@ -63,6 +67,25 @@ def curve(u, scenario, rng):
     steep = rng.uniform(12, 25) if scenario == "rapid" else rng.uniform(6, 12)
     lo, hi = 1 / (1 + np.exp(steep * center)), 1 / (1 + np.exp(-steep * (1 - center)))
     return (1 / (1 + np.exp(-steep * (u - center))) - lo) / (hi - lo)
+
+
+def practice_gain(k, n_prior, dementia_p, strength):
+    """Practice boost (points) on item k at a check-in with n_prior earlier check-ins.
+
+    Shape: gains are largest over the first few tests and level off (Goldberg et al. 2015; Bartels
+    et al. 2010), modeled as plateau * (1 - exp(-n_prior / tau)).
+    Size: plateau = 0.50 SD of the real HRS score, between Goldberg et al. 2015 (0.25 SD for older
+    unimpaired adults tested 3 times in 6-12 months) and Gross et al. 2015 (0.60 SD in WHICAP). tau
+    puts the gain at 0.25 SD by the 3rd test, matching Goldberg. Our monthly lists rotate through 4
+    alternate forms, which Goldberg notes reduces but does not remove practice effects.
+    Impairment: practice effects are smaller with impairment and largely absent in dementia
+    (Duff et al. 2011; Hassenstab et al. 2015; Duff et al. 2025). No paper gives a formula, so we
+    scale by (1 - true dementia probability)^2: ~0.9 when healthy, ~0.25 at p = 0.5, ~0.1 at p = 0.7.
+    The current month's true probability is used, so a patient who declines loses earlier gains.
+    Not modeled: loss of gains after long breaks (Wilks et al. 2025) -- our check-ins have no gaps.
+    """
+    plateau = PRACTICE_PLATEAU_SD * ITEM_SD[k]
+    return plateau * (1 - np.exp(-n_prior / PRACTICE_TAU)) * (1 - dementia_p) ** 2 * strength
 
 
 def month_of(row):
@@ -137,7 +160,7 @@ def build_patient(pid, sel, waves, rng):
     gold_dem = hurd_label(gold_p, [sel["raceeth"]] * len(cur))
 
     real_p = labeled.set_index("t")["hurd_p"]
-    practice_strength = rng.uniform(0, 1)
+    practice_strength = rng.uniform(*PRACTICE_STRENGTH)
     rows = []
     for i, r in cur.iterrows():
         t = int(r["t"])
@@ -146,7 +169,7 @@ def build_patient(pid, sel, waves, rng):
         bad = rng.random() < BAD_MONTH_RATE
         obs = {}
         for k, hi in COUNT_ITEMS.items():
-            practice = PRACTICE_MAX[k] * practice_strength * (1 - np.exp(-i / PRACTICE_TAU))
+            practice = practice_gain(k, i, gold_p[i], practice_strength) if k in PRACTICE_ITEMS else 0.0
             v = r[k] + practice + rng.normal(0, NOISE_SD[k]) - (2 if bad and k != "ser7" else 0)
             obs[k] = int(np.clip(np.rint(v), 0, hi))
         for k in ["mo", "dy", "yr", "dw", "scis", "cact", "pres", "vp"]:
@@ -184,6 +207,9 @@ def main():
     bg = bg.assign(raceeth=raceeth(bg))
     sel = sel.merge(bg, on=["hhid", "pn"], how="left")
     by_person = {k: g for k, g in waves.groupby(["hhid", "pn"])}
+    real = waves[(waves["proxy"] == 0) & waves["hurd_p"].notna()]
+    ITEM_SD.update({"iword": real["imrc"].std(), "dword": real["dlrc"].std(), "ser7": real["ser7"].std()})
+    print("real HRS SDs used for practice effect:", {k: round(v, 2) for k, v in ITEM_SD.items()})
 
     out = ROOT / "data/synthetic"
     out.mkdir(parents=True, exist_ok=True)
