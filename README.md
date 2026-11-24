@@ -2,12 +2,12 @@
 
 Avery Lee, Karishma Dhingra, Anika Bhagavatula
 
-An LLM system for monitoring cognitive decline. Patients take weekly check-in quizzes, a scorer grades them, and an LLM drift detector compares each result to the patient's personal baseline and flags possible decline. Clinicians confirm or dismiss each flag with a short reason, and that feedback updates two memory stores: 
+An LLM system for monitoring cognitive decline. Patients take monthly check-in quizzes, a scorer grades them, and an LLM drift detector compares each result to the patient's personal baseline and flags possible decline. Clinicians confirm or dismiss each flag with a short reason, and that feedback updates the memory store: 
 
 - **Patient Memory** (baseline, history, background) 
 - **Clinician Memory** (shared judgment rules) 
 
-We evaluate the memory system against a plain LLM with no memory, using gold labels to measure accuracy, missed declines, and false alarms. Synthetic patients are built from real HRS data (collected every 2 years per person) and filled in to weekly check-ins.
+We evaluate the memory system against a plain LLM with no memory, using gold labels to measure accuracy, missed declines, and false alarms. Synthetic patients are built from real HRS data (collected every 2 years per person) and filled in to monthly check-ins.
 
 ## Layout
 
@@ -21,7 +21,7 @@ data/
 docs/
   hrs/                 Codebooks and documentation (RAND, Langa-Weir, Gianattasio-Power)
 scripts/               data-processing scripts + explore_hrs_data.ipynb
-src/                   system code (scorer, memory stores, drift detector, feedback loop)
+src/                   system code (scorer, memory store, drift detector, feedback loop)
 ```
 
 ## Data
@@ -37,7 +37,7 @@ All data comes from the Health and Retirement Study (HRS): https://hrsdata.isr.u
 
 ## Synthetic data generation
 
-HRS interviews happen every 2 years. We fill in weekly datapoints.
+HRS interviews happen every 2 years. We fill in monthly datapoints.
 
 1. **Select patients:** HRS respondents aged 70+ (2000–2020) with Modified Hurd labels.
 2. **Assign a scenario** from each patient's real Modified Hurd history:
@@ -47,6 +47,6 @@ HRS interviews happen every 2 years. We fill in weekly datapoints.
    - Decline then recovery: "yes" then back to "no" in later waves 
    - Practice effect: added during generation (applies across the scenarios above)
 3. **Anchor on real waves:** each real interview keeps its real quiz answers and real dementia label.
-4. **Fill the weeks in between:** generate weekly quiz answers that move from one real wave's answers to the next. Each scenario has its own curve shape for how the quiz scores change week to week; when the change starts, how fast it happens, and the weekly ups and downs are random per patient, so no two patients are identical, even with the same start and end points. Weekly answers also include realistic noise and a practice effect. The model's other inputs (daily-task difficulty, age, sex, education) carry over from the real waves.
-5. **Weekly gold label:** run the Modified Hurd model on each week's inputs to get a dementia probability and yes/no flag. At real waves, this reproduces the real labels, which checks our code.
+4. **Fill the weeks in between:** generate monthly quiz answers that move from one real wave's answers to the next. Each scenario has its own curve shape for how the quiz scores change week to week; when the change starts, how fast it happens, and the monthly ups and downs are random per patient, so no two patients are identical, even with the same start and end points. Monthly answers also include realistic noise and a practice effect. The model's other inputs (daily-task difficulty, age, sex, education) carry over from the real waves.
+5. **Monthly gold label:** run the Modified Hurd model on each week's inputs to get a dementia probability and yes/no flag. At real waves, this reproduces the real labels, which checks our code.
 6. **Check realism:** sample the synthetic data every 2 years and compare it to the real HRS data.
