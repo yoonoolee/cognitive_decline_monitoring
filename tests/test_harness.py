@@ -11,7 +11,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "harness"))
 
 import run_harness  # noqa: E402
 from data_access import FORBIDDEN, VISIBLE_CHECKIN_COLS, VISIBLE_PATIENT_COLS, load_split  # noqa: E402

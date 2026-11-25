@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 IN = ROOT / "data/processed/patient_waves.csv"
 OUT = ROOT / "data/processed/selected_patients.csv"
 

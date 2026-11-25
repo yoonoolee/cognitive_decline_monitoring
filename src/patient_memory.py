@@ -25,7 +25,7 @@ DOMAINS = {
 }
 DOMAIN_MAX = {d: sum(ITEM_MAX[i] for i in items) for d, items in DOMAINS.items()}
 
-# The generator (scripts/generate_monthly.py) uses a fixed set of notes. Notes that can plausibly
+# The generator (scripts/data/generate_monthly.py) uses a fixed set of notes. Notes that can plausibly
 # lower a score for a month are tagged "may_affect"; the rest are "neutral". A note can explain a
 # one-month dip, but never a trend: that rule lives in the detector's prompt.
 MAY_AFFECT_NOTES = {

@@ -32,20 +32,20 @@ Baseline: data_access ──► detector (this month only) ──► output row.
 ## Layers (bottom to top)
 
 ```
- scripts/run_harness.py   order of work, month by month across all patients
- detector.py, llm.py      prompt wording; stub / Claude client behind a SQLite cache
- gate.py                  when to pay for an LLM call
- patient_memory.py        one patient's history and summary card
- clinician_memory.py      shared lessons from confirm/dismiss patterns
- data_access.py           the leakage boundary: visible vs answer columns
- data/synthetic, splits   check-ins, patients, frozen dev/test patient lists
+ scripts/harness/run_harness.py  order of work, month by month across all patients
+ detector.py, llm.py             prompt wording; stub / Claude client behind a SQLite cache
+ gate.py                         when to pay for an LLM call
+ patient_memory.py               one patient's history and summary card
+ clinician_memory.py             shared lessons from confirm/dismiss patterns
+ data_access.py                  the leakage boundary: visible vs answer columns
+ data/synthetic, splits          check-ins, patients, frozen dev/test patient lists
 ```
 
 ## Components
 
 | File | Job |
 |---|---|
-| `scripts/make_splits.py` | Freezes 200 dev patients (stratified by scenario x history) and 7,430 test patients |
+| `scripts/data/make_splits.py` | Freezes 200 dev patients (stratified by scenario x history) and 7,430 test patients |
 | `src/harness_config.py` | Every tunable number, saved next to each run's output |
 | `src/data_access.py` | Reads data; splits columns into visible (system) and answers (clinician, metrics) |
 | `src/patient_memory.py` | Raw store per patient plus the summary card the LLM reads |
@@ -53,8 +53,8 @@ Baseline: data_access ──► detector (this month only) ──► output row.
 | `src/gate.py` | Calls the LLM for new patients, after a clinician dismiss, every 6 months, notes that may affect scores, or score changes |
 | `src/detector.py` | Shared instructions and prompt text; parses the JSON answer safely |
 | `src/llm.py` | `StubLLM` (free, fake), `ClaudeLLM` (real, with retries), `CachedLLM` (never pays twice; keeps every prompt; sends a month's calls in parallel) |
-| `scripts/run_harness.py` | The runner; writes `data/outputs/<system>_<split>_<clinician>_<llm>.csv` |
-| `scripts/quick_metrics.py` | Temporary dev-only metrics until the shared eval script exists |
+| `scripts/harness/run_harness.py` | The runner; writes `data/outputs/<system>_<split>_<clinician>_<llm>.csv` |
+| `scripts/harness/quick_metrics.py` | Temporary dev-only metrics until the shared eval script exists |
 | `tests/test_harness.py` | Leakage test (planted values never reach a prompt), memory and gate checks |
 
 ## Output format (agreed with eval)

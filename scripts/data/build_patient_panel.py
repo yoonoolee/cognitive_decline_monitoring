@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RAND = ROOT / "data/raw/rand_hrs/randhrs1992_2022v2.dta"
 GP = ROOT / "data/raw/gianattasio_power/hrsdementia_2024_1217.sas7bdat"
 OUT = ROOT / "data/processed/patient_waves.csv"

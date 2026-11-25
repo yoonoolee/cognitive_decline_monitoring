@@ -20,7 +20,9 @@ data/
     rand_hrs/          RAND HRS Longitudinal File
 docs/
   hrs/                 Codebooks and documentation (RAND, Langa-Weir, Gianattasio-Power)
-scripts/               data-processing scripts + explore_hrs_data.ipynb
+scripts/
+  data/                build the patient panel and synthetic monthly data
+  harness/             run the memory harness and quick metrics
 src/                   system code (scorer, memory store, drift detector, feedback loop)
 ```
 

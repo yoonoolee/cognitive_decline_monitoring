@@ -6,14 +6,14 @@ metrics are computed in one place only (if two scripts compute them, they can qu
 Reads a harness output CSV, joins the gold labels and scenario (never seen by the system), and
 prints per scenario: accuracy, precision, recall, false alarm rate, and how often the LLM was called.
 
-  python3 scripts/quick_metrics.py data/outputs/memory_dev_perfect_stub.csv
+  python3 scripts/harness/quick_metrics.py data/outputs/memory_dev_perfect_stub.csv
 """
 import sys
 from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SYNTH = ROOT / "data" / "synthetic"
 
 

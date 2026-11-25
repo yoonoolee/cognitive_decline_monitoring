@@ -17,7 +17,7 @@ Writes:
   data/splits/dev_ids.csv   one column: patient_id
   data/splits/test_ids.csv  one column: patient_id
 
-Run from the repo root:  python3 scripts/make_splits.py
+Run from the repo root:  python3 scripts/data/make_splits.py
 Single source of truth: every other script reads these files instead of picking patients itself.
 """
 from pathlib import Path
@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PATIENTS = ROOT / "data" / "synthetic" / "patients.csv"
 OUT_DIR = ROOT / "data" / "splits"
 

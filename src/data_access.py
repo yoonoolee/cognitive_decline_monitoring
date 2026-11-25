@@ -42,10 +42,10 @@ FORBIDDEN = {"gold_p", "gold_dementia", "real_hurd_p", "bad_month", "is_real_wav
 
 
 def load_split_ids(split: str) -> list[str]:
-    """Patient IDs for "dev" or "test", from the frozen files made by scripts/make_splits.py."""
+    """Patient IDs for "dev" or "test", from the frozen files made by scripts/data/make_splits.py."""
     path = SPLITS / f"{split}_ids.csv"
     if not path.exists():
-        raise FileNotFoundError(f"{path} missing. Run: python3 scripts/make_splits.py")
+        raise FileNotFoundError(f"{path} missing. Run: python3 scripts/data/make_splits.py")
     return pd.read_csv(path).patient_id.tolist()
 
 

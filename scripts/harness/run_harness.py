@@ -24,9 +24,9 @@ month's calls can go out together (in parallel now, or as one Batch API batch la
 Baseline: no memory, no gate, no feedback. Its prompts for a month are also sent together.
 
 Examples (from the repo root):
-  python3 scripts/run_harness.py --system memory --split dev --limit 10
+  python3 scripts/harness/run_harness.py --system memory --split dev --limit 10
       memory system, 10 dev patients, free stub LLM: tests the whole loop for nothing
-  python3 scripts/run_harness.py --system baseline --split dev --llm claude --limit 10
+  python3 scripts/harness/run_harness.py --system baseline --split dev --llm claude --limit 10
       no-memory baseline, real Claude calls, 10 patients: measures tokens and cost
 Output: data/outputs/<system>_<split>_<clinician>_<llm>.csv plus a .config.json next to it.
 """
@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from clinician import clinician_feedback  # noqa: E402
