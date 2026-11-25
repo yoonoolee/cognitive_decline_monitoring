@@ -12,7 +12,7 @@ Two layers, like a paper chart with a summary page on top:
 """
 import numpy as np
 
-from data_access import ITEM_MAX
+from cognitive_decline.monitoring_system.quiz import ITEM_MAX
 
 # Items grouped into the four things the quiz measures. Domain totals are easier for the LLM to
 # reason about than 12 separate items, and a drop in memory alone means something different from
@@ -25,7 +25,7 @@ DOMAINS = {
 }
 DOMAIN_MAX = {d: sum(ITEM_MAX[i] for i in items) for d, items in DOMAINS.items()}
 
-# The generator (scripts/data/generate_monthly.py) uses a fixed set of notes. Notes that can plausibly
+# The generator (synthetic/generate_monthly.py) uses a fixed set of notes. Notes that can plausibly
 # lower a score for a month are tagged "may_affect"; the rest are "neutral". A note can explain a
 # one-month dip, but never a trend: that rule lives in the detector's prompt.
 MAY_AFFECT_NOTES = {
@@ -55,7 +55,7 @@ class PatientMemory:
         """
         patient_id: e.g. "P01477"
         background: allowlisted patient facts (birth_year, sex, education) from data_access
-        cfg:        HarnessConfig, for the window sizes
+        cfg:        SystemConfig, for the window sizes
         """
         self.patient_id = patient_id
         self.background = background
@@ -81,7 +81,7 @@ class PatientMemory:
             self.months_since_llm += 1
 
     def record_decision(self, flag: bool, confidence: float, called_llm: bool) -> None:
-        """Store what the system decided for the latest month."""
+        """Store what the monitoring system decided for the latest month."""
         rec = self.records[-1]
         rec["flag"], rec["confidence"] = bool(flag), float(confidence)
         if called_llm:

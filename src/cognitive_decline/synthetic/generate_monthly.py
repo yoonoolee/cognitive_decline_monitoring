@@ -1,7 +1,8 @@
 """Step 4: fill in monthly check-ins between each selected patient's real HRS interviews.
 
 Reads data/processed/{patient_waves,selected_patients}.csv.
-Writes data/synthetic/checkins_<scenario>.csv.gz (one row per patient per month) and data/synthetic/patients.csv.\nRead all check-ins with: pd.concat(pd.read_csv(f) for f in Path('data/synthetic').glob('checkins_*.csv.gz'))
+Writes data/synthetic/checkins_<scenario>.csv.gz (one row per patient per month) and data/synthetic/patients.csv.
+Read all check-ins with: pd.concat(pd.read_csv(f) for f in Path('data/synthetic').glob('checkins_*.csv.gz'))
 
 How one patient is built
   1. Real interviews are anchors. At each anchor the patient's TRUE ability on every quiz item
@@ -21,16 +22,14 @@ All numbers marked ASSUMPTION are placeholders to calibrate from the literature 
 """
 import datetime as dt
 import json
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
-from hurd import CHANGE_ITEMS, hurd_label, hurd_probability, level_inputs, raceeth  # noqa: E402
-from quiz import answer_key, score_answers, simulate_answers  # noqa: E402
+from cognitive_decline.monitoring_system.quiz import answer_key, score_answers
+from cognitive_decline.paths import ROOT
+from cognitive_decline.synthetic.answers import simulate_answers
+from cognitive_decline.synthetic.hurd import CHANGE_ITEMS, hurd_label, hurd_probability, level_inputs, raceeth
 
 SEED = 290
 LAG_MONTHS = 24

@@ -1,10 +1,11 @@
 """Freeze the dev / test split of patients (run once, then commit the output files).
 
-Why a split at all: the LLM is never trained, but the harness has settings we tune by looking at
+Why a split at all: the LLM is never trained, but the monitoring system has settings we tune by
+looking at
 results (prompt wording, gate thresholds, memory windows). Patients we look at while tuning must
-not count in the final results, or the results flatter the system. So:
+not count in the final results, or the results flatter the monitoring system. So:
 
-  dev  (~200 patients): used while building and tuning the harness. Left out of final results.
+  dev  (~200 patients): used while building and tuning the system. Left out of final results.
   test (everyone else): never looked at until settings are frozen. Final results come from here.
 
 Split is BY PATIENT (all of a patient's months go to one side), never by month: if a patient's
@@ -17,15 +18,15 @@ Writes:
   data/splits/dev_ids.csv   one column: patient_id
   data/splits/test_ids.csv  one column: patient_id
 
-Run from the repo root:  python3 scripts/data/make_splits.py
+Run from the repo root:  python3 -m cognitive_decline.evals.make_splits
 Single source of truth: every other script reads these files instead of picking patients itself.
 """
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[2]
+from cognitive_decline.paths import ROOT
+
 PATIENTS = ROOT / "data" / "synthetic" / "patients.csv"
 OUT_DIR = ROOT / "data" / "splits"
 

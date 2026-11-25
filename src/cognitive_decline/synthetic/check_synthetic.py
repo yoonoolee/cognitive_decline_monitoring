@@ -6,7 +6,6 @@
      and is the month-to-month noise reasonable?
   4. Plots: observed recall + gold probability for 2 patients per scenario.
 """
-from pathlib import Path
 
 import matplotlib
 import numpy as np
@@ -15,7 +14,8 @@ import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+from cognitive_decline.paths import ROOT  # noqa: E402
+
 SYN = ROOT / "data/synthetic"
 
 

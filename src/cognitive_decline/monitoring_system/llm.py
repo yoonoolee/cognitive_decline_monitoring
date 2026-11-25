@@ -1,18 +1,20 @@
-"""LLM clients: a free stub for testing, the real Claude client, and a cache in front of both.
+"""LLM clients: a free stub for testing, the open model on a GPU server, and a cache in front of both.
 
 Where this sits: the only module that talks to an LLM. The detector builds prompts; this module
-sends them. Swapping stub for Claude changes nothing else in the harness, because both offer the
-same interface: `complete(system, user, meta) -> str`. (An interface is the agreed shape of a
+sends them. Swapping one client for the other changes nothing else in the system, because both offer
+the same interface: `complete(system, user, meta) -> str`. (An interface is the agreed shape of a
 function: its name, inputs and output. Code written against it works with any implementation.)
 
 The cache: every prompt and answer is saved to a SQLite file, keyed by a fingerprint (hash) of the
-model + prompt. The same prompt is never paid for twice. That gives three things at once:
+model + prompt. The same prompt is never sent twice. That gives three things at once:
   - the baseline's identical check-ins are answered once (big saving)
-  - re-running after a crash continues where it stopped
+  - resume: re-running the same command after a crash or a dropped connection replays every
+    answered month from the cache for free and continues where it stopped
   - every prompt and answer is on disk to read when a flag looks wrong
 """
 import hashlib
 import json
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,8 +24,8 @@ class StubLLM:
     """A fake LLM that returns a canned answer from simple rules. Free and instant.
 
     A stub is a placeholder that returns fake data so the rest of the code can run. Use it to test
-    the whole loop (memory, gate, feedback, output file) before spending money. Its numbers mean
-    nothing about how good Claude would be.
+    the whole loop (memory, gate, feedback, output file) before using GPU time. Its numbers mean
+    nothing about how good the real model would be.
     """
     name = "stub"
 
@@ -44,26 +46,36 @@ class StubLLM:
         return json.dumps({"flag": flag, "confidence": conf, "reason": "stub rule"})
 
 
-class ClaudeLLM:
-    """The real thing: Claude through the Anthropic Python SDK. Needs ANTHROPIC_API_KEY set."""
+class OpenAICompatLLM:
+    """An open model behind an OpenAI-compatible server: vLLM on a Colab GPU for eval runs, or
+    Ollama on a laptop for single check-ins. Only the prompt text is sent; data stays local.
 
-    def __init__(self, model: str, max_tokens: int):
-        import anthropic  # imported here so the stub works even without the package installed
-        # Reads ANTHROPIC_API_KEY from the environment. max_retries: the SDK waits and retries on
-        # rate-limit (429) and overload errors, which are common with many parallel calls.
-        self.client = anthropic.Anthropic(max_retries=6)
+    base_url: the server's address ending in /v1, e.g. a Colab tunnel URL + "/v1", or
+              http://localhost:11434/v1 for Ollama.
+    The server's password is read from the LLM_API_KEY environment variable.
+    """
+
+    def __init__(self, model: str, max_tokens: int, base_url: str):
+        if not base_url:
+            raise ValueError("--llm vllm needs --llm-url (the server address, ending in /v1)")
+        import openai  # imported here so the stub works without the package installed
+        # max_retries: waits and retries on dropped connections and server overload
+        self.client = openai.OpenAI(base_url=base_url, api_key=os.environ.get("LLM_API_KEY", "none"),
+                                    max_retries=6, timeout=120)
         self.model, self.max_tokens = model, max_tokens
         self.name = model
 
     def complete(self, system: str, user: str, meta: dict) -> str:
-        resp = self.client.messages.create(
+        resp = self.client.chat.completions.create(
             model=self.model,
             max_tokens=self.max_tokens,
             temperature=0,  # as repeatable as possible: same prompt, same answer
-            system=system,
-            messages=[{"role": "user", "content": user}],
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            # Qwen3.5 thinks before answering by default, which makes answers ~10x longer and can
+            # run past max_tokens. The answer is a short JSON object, so thinking is turned off.
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
-        return resp.content[0].text
+        return resp.choices[0].message.content or ""
 
 
 class CachedLLM:
@@ -132,5 +144,8 @@ class CachedLLM:
 
 def make_llm(cfg, cache_path: Path) -> CachedLLM:
     """Build the client the config asks for, wrapped in the cache."""
-    client = StubLLM() if cfg.llm == "stub" else ClaudeLLM(cfg.model, cfg.max_tokens)
+    if cfg.llm == "stub":
+        client = StubLLM()
+    else:
+        client = OpenAICompatLLM(cfg.model, cfg.max_tokens, cfg.llm_url)
     return CachedLLM(client, cache_path, max_workers=cfg.max_workers)

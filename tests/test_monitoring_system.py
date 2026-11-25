@@ -1,24 +1,25 @@
-"""Checks for the memory harness. Run: python3 tests/test_harness.py
+"""Checks for the monitoring system and the eval run around it.
+
+Run: python3 tests/test_monitoring_system.py
 
 The most important one is the leakage test: it plants recognisable fake values in every answer
-column, runs the real harness loop, records every prompt sent to the LLM, and fails if any planted
+column, runs the real eval loop, records every prompt sent to the LLM, and fails if any planted
 value or forbidden column name shows up in a prompt.
 """
-import sys
-from pathlib import Path
-
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "scripts" / "harness"))
-
-import run_harness  # noqa: E402
-from data_access import FORBIDDEN, VISIBLE_CHECKIN_COLS, VISIBLE_PATIENT_COLS, load_split  # noqa: E402
-from gate import gate_decision  # noqa: E402
-from harness_config import HarnessConfig  # noqa: E402
-from llm import StubLLM  # noqa: E402
-from patient_memory import PatientMemory  # noqa: E402
+from cognitive_decline.evals import run
+from cognitive_decline.evals.config import EvalConfig
+from cognitive_decline.evals.data_access import (FORBIDDEN, VISIBLE_CHECKIN_COLS, VISIBLE_PATIENT_COLS,
+                                                 load_split)
+from cognitive_decline.monitoring_system.clinician_memory import ClinicianMemory
+from cognitive_decline.monitoring_system.config import SystemConfig
+from cognitive_decline.monitoring_system.detector import parse_decision
+from cognitive_decline.monitoring_system.gate import gate_decision
+from cognitive_decline.monitoring_system.llm import CachedLLM, StubLLM
+from cognitive_decline.monitoring_system.patient_memory import PatientMemory
+from cognitive_decline.monitoring_system.quiz import SCORE_COLS, score_checkin
+from cognitive_decline.paths import EVALS, SYNTH
 
 SENTINEL_P = 0.123456789         # planted in gold_p
 SENTINEL_RACE = "zzsentinelrace"  # planted in raceeth
@@ -60,7 +61,7 @@ class RecordingLLM:
 
 
 def _run_with_sentinels(system, tmp_out):
-    real_load = run_harness.load_split
+    real_load = run.load_split
 
     def planted_load(split, limit=None, seed=0):
         vc, vp, ac, ap = real_load(split, limit, seed)
@@ -69,18 +70,18 @@ def _run_with_sentinels(system, tmp_out):
         return vc, vp, ac, ap
 
     rec = RecordingLLM()
-    run_harness.load_split = planted_load
-    run_harness.make_llm = lambda cfg, path: rec
+    run.load_split = planted_load
+    run.make_llm = lambda cfg, path: rec
     try:
-        cfg = HarnessConfig(system=system, feedback_policy="all", gate_enabled=False)
-        run_harness.run(cfg, "dev", 5, tmp_out)
+        cfg = SystemConfig(system=system, gate_enabled=False)
+        run.run(cfg, EvalConfig(feedback_policy="all"), "dev", 5, tmp_out)
     finally:
-        run_harness.load_split = real_load
+        run.load_split = real_load
     return rec.prompts
 
 
 def test_no_answers_in_prompts():
-    tmp = ROOT / "data" / "outputs" / "_leakage_test.csv"
+    tmp = EVALS / "_leakage_test.csv"
     for system in ("memory", "baseline"):
         prompts = _run_with_sentinels(system, tmp)
         assert prompts, "no prompts were recorded"
@@ -96,9 +97,28 @@ def test_no_answers_in_prompts():
         f.unlink(missing_ok=True)
 
 
+# ---- Scoring raw answers ----------------------------------------------------------------
+def test_scoring_raw_answers_matches_generator():
+    """The system grades raw answers itself; it must agree with the generator's scores."""
+    df = pd.read_csv(SYNTH / "checkins_rapid.csv.gz", nrows=2000)
+    for row in df.itertuples():
+        got = score_checkin(row.date, row.month, row.answers)
+        assert got == {c: getattr(row, c) for c in SCORE_COLS}, (row.patient_id, row.month)
+
+
+# ---- Clinician review policy ------------------------------------------------------------
+def test_yearly_checkup_reviews_unflagged_months():
+    cfg = EvalConfig()  # default: flags_plus_yearly
+    reviewed = [m for m in range(36) if run.is_reviewed(cfg, m, flagged=False)]
+    assert reviewed == [11, 23, 35]                      # end of each 12 months of monitoring
+    assert run.is_reviewed(cfg, 3, flagged=True)  # every flag is reviewed
+    only_flags = EvalConfig(feedback_policy="flags_only")
+    assert not any(run.is_reviewed(only_flags, m, flagged=False) for m in range(36))
+
+
 # ---- Patient memory ---------------------------------------------------------------------
 def test_change_vs_24_months_ago():
-    cfg = HarnessConfig()
+    cfg = SystemConfig()
     mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "female", "education": "HS/GED"}, cfg)
     # 30 months at 16 words recalled, then 3 months at 10: total drops from 31 to 25
     for m in range(30):
@@ -114,7 +134,7 @@ def test_change_vs_24_months_ago():
 
 
 def test_no_24_month_change_before_24_months():
-    cfg = HarnessConfig()
+    cfg = SystemConfig()
     mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "male", "education": "HS/GED"}, cfg)
     for m in range(10):
         mem.observe(fake_row(m, 14))
@@ -122,7 +142,7 @@ def test_no_24_month_change_before_24_months():
 
 
 def test_feedback_turns_into_clinician_belief():
-    cfg = HarnessConfig()
+    cfg = SystemConfig()
     mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "male", "education": "HS/GED"}, cfg)
     mem.observe(fake_row(0, 14))
     mem.record_decision(flag=True, confidence=0.8, called_llm=True)
@@ -134,7 +154,7 @@ def test_feedback_turns_into_clinician_belief():
 
 # ---- Gate --------------------------------------------------------------------------------
 def test_gate():
-    cfg = HarnessConfig()
+    cfg = SystemConfig()
     mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "male", "education": "HS/GED"}, cfg)
     mem.observe(fake_row(0, 16))
     assert gate_decision(mem.card(), None, None, cfg)[0]               # new patient: call
@@ -148,7 +168,7 @@ def test_gate():
 
 def test_gate_calls_after_dismiss():
     """Fix 1: a call the clinician rejected must never be reused, even if scores are unchanged."""
-    cfg = HarnessConfig()
+    cfg = SystemConfig()
     mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "male", "education": "HS/GED"}, cfg)
     mem.observe(fake_row(0, 16))
     mem.record_decision(True, 0.9, called_llm=True)
@@ -164,8 +184,7 @@ def test_gate_calls_after_dismiss():
 # ---- Clinician memory --------------------------------------------------------------------
 def test_one_vote_per_patient():
     """Fix 2: one patient reviewed many times in the same situation counts once."""
-    from clinician_memory import ClinicianMemory
-    cfg = HarnessConfig(min_similar_cases=1)
+    cfg = SystemConfig(min_similar_cases=1)
     mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "male", "education": "HS/GED"}, cfg)
     mem.observe(fake_row(0, 16))
     card = mem.card()
@@ -182,8 +201,7 @@ def test_one_vote_per_patient():
 # ---- LLM cache and parallel calls --------------------------------------------------------
 def test_complete_many_keeps_order_and_dedupes():
     """Fix 4: parallel calls return answers in request order; identical prompts are sent once."""
-    from llm import CachedLLM
-    tmp = ROOT / "data" / "outputs" / "_cache_test.sqlite"
+    tmp = EVALS / "_cache_test.sqlite"
     tmp.unlink(missing_ok=True)
     llm = CachedLLM(StubLLM(), tmp, max_workers=4)
     reqs = [("sys", f"prompt {i % 3}", {"total": 10 + 10 * (i % 3), "note_tag": "none"}) for i in range(9)]
@@ -198,7 +216,6 @@ def test_complete_many_keeps_order_and_dedupes():
 
 def test_parse_error_is_reported():
     """Fix 3: an unreadable answer is flagged as a parse error, not silently turned into 'no flag'."""
-    from detector import parse_decision
     assert parse_decision("I think maybe yes")["parse_error"] is True
     assert parse_decision('{"flag": true, "confidence": 0.7, "reason": "x"}')["parse_error"] is False
 

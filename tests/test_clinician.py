@@ -1,11 +1,7 @@
 """Quick checks for the simulated clinician. Run: python3 tests/test_clinician.py"""
-import sys
-from pathlib import Path
-
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from clinician import clinician_feedback as fb, matched_error_rate  # noqa: E402
+from cognitive_decline.evals.clinician import clinician_feedback as fb, matched_error_rate
 
 W = "nh_white"  # cutoff 0.19, so 0.19-0.29 is borderline with margin 0.10
 

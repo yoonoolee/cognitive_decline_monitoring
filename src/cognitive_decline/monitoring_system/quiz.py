@@ -1,15 +1,15 @@
-"""Monthly check-in quiz: the Modified Hurd quiz items, answer keys, simulated answers, and the scorer.
+"""The monthly check-in quiz: items, answer keys and the scorer.
 
-Tasks (same as HRS, so every Hurd quiz input is covered):
+Tasks (same as HRS, so every Modified Hurd quiz input is covered):
   immediate + delayed word recall (10-word HRS lists), date naming (month, day, year, weekday),
   serial 7s from 100, backwards count from 20, scissors, cactus, president, vice president.
 
-`simulate_answers` writes answers that hit given target item scores; `score_answers` grades
-answers from scratch. Generation checks score(simulate(targets)) == targets for every check-in.
+The monitoring system grades raw answers with `score_checkin`. The synthetic data generator
+writes answers with `cognitive_decline.synthetic.answers.simulate_answers` and checks
+score(simulate(targets)) == targets for every check-in.
 """
 import datetime as dt
-
-import numpy as np
+import json
 
 # The four HRS 10-word lists (HRS Core 2022 codebook, SD182 code frame; English words)
 WORD_LISTS = [
@@ -18,8 +18,6 @@ WORD_LISTS = [
     ["blood", "corner", "engine", "girl", "house", "letter", "rock", "shoes", "valley", "woman"],
     ["baby", "church", "doctor", "fire", "garden", "palace", "sea", "table", "village", "water"],
 ]
-ALL_WORDS = sorted({w for lst in WORD_LISTS for w in lst})
-INTRUSIONS = ["apple", "car", "dog", "window", "money", "street", "flower", "chair", "bread", "lake"]
 
 # (start date, president, vice president)
 ADMINS = [
@@ -34,6 +32,15 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 
 ITEMS = ["iword", "dword", "mo", "dy", "yr", "dw", "ser7", "bwc20", "scis", "cact", "pres", "vp"]
+# The 12 graded quiz items, with the highest possible score on each.
+ITEM_MAX = {
+    "iword": 10, "dword": 10,                 # immediate / delayed recall of 10 words
+    "mo": 1, "dy": 1, "yr": 1, "dw": 1,       # date naming: month, day, year, weekday
+    "ser7": 5, "bwc20": 2,                    # serial 7s, counting backwards from 20
+    "scis": 1, "cact": 1, "pres": 1, "vp": 1, # naming: scissors, cactus, president, vice president
+}
+SCORE_COLS = [f"score_{item}" for item in ITEM_MAX]
+TOTAL_MAX = sum(ITEM_MAX.values())  # 35
 
 
 def admin_on(date):
@@ -56,72 +63,6 @@ def answer_key(date, month_number):
         "month": MONTHS[date.month - 1], "day": date.day, "year": date.year,
         "weekday": WEEKDAYS[date.weekday()],
         "scissors": "scissors", "cactus": "cactus", "president": pres, "vp": vp,
-    }
-
-
-# ---------------------------------------------------------------- simulate answers
-
-def _recall(rng, words, n_correct):
-    said = list(rng.choice(words, n_correct, replace=False))
-    if rng.random() < 0.25:  # occasional intrusion (a word not on the list)
-        said.append(str(rng.choice(INTRUSIONS)))
-    rng.shuffle(said)
-    return [str(w) for w in said]
-
-
-def _serial7(rng, n_correct):
-    wrong = set(rng.choice(5, 5 - n_correct, replace=False).tolist())
-    prev, out = 100, []
-    for i in range(5):
-        if i in wrong:
-            ans = prev - 7 + int(rng.choice([-3, -2, -1, 1, 2, 3]))
-        else:
-            ans = prev - 7
-        out.append(ans)
-        prev = ans
-    return out
-
-
-def _backwards(rng, score):
-    right = list(range(20, 10, -1))
-    def slip():
-        s = right.copy()
-        i = int(rng.integers(1, 9))
-        s[i], s[i + 1] = s[i + 1], s[i]
-        return s
-    if score == 2:
-        return [right]
-    if score == 1:
-        return [slip(), right]
-    return [slip(), slip()]
-
-
-def _wrong_date(rng, key):
-    return {
-        "month": MONTHS[(MONTHS.index(key["month"]) + int(rng.choice([-1, 1]))) % 12],
-        "day": int(rng.choice([d for d in range(max(1, key["day"] - 3), min(28, key["day"] + 3) + 1)
-                               if d != key["day"]])),
-        "year": key["year"] + int(rng.choice([-1, -2, 1])),
-        "weekday": WEEKDAYS[(WEEKDAYS.index(key["weekday"]) + int(rng.choice([1, 2, 3, 4, 5, 6]))) % 7],
-    }
-
-
-def simulate_answers(rng, key, targets):
-    """Answers that score exactly `targets` (dict of ITEMS -> int) against `key`."""
-    wrong = _wrong_date(rng, key)
-    date_ans = {f: (key[f] if targets[t] else wrong[f])
-                for f, t in [("month", "mo"), ("day", "dy"), ("year", "yr"), ("weekday", "dw")]}
-    past = [a for a in ADMINS if a[1] != key["president"]]
-    return {
-        "immediate_recall": _recall(rng, key["words"], targets["iword"]),
-        "delayed_recall": _recall(rng, key["words"], targets["dword"]),
-        "date": date_ans,
-        "serial7": _serial7(rng, targets["ser7"]),
-        "backwards_count": _backwards(rng, targets["bwc20"]),
-        "scissors": "scissors" if targets["scis"] else str(rng.choice(["knife", "don't know"])),
-        "cactus": "cactus" if targets["cact"] else str(rng.choice(["palm tree", "don't know", "sagebrush"])),
-        "president": key["president"] if targets["pres"] else str(rng.choice([a[1] for a in past] + ["don't know"])),
-        "vp": key["vp"] if targets["vp"] else str(rng.choice([a[2] for a in past if a[2] != key["vp"]] + ["don't know"])),
     }
 
 
@@ -152,3 +93,14 @@ def score_answers(key, ans):
     tries = ans["backwards_count"]
     sc["bwc20"] = 2 if tries[0] == right else 1 if len(tries) > 1 and tries[1] == right else 0
     return sc
+
+
+def score_checkin(date: str, month: int, answers: str) -> dict:
+    """Grade one check-in's raw answers. Returns {"score_iword": 7, ...} for the 12 items.
+
+    date:    check-in date, "YYYY-MM-DD" (sets today's date and the president for the answer key)
+    month:   months since the patient's first check-in (picks which of the 4 word lists was used)
+    answers: the raw answers as a JSON string
+    """
+    key = answer_key(dt.date.fromisoformat(date), int(month))
+    return {f"score_{item}": v for item, v in score_answers(key, json.loads(answers)).items()}

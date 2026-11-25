@@ -19,12 +19,12 @@ Every eligible person is kept. Two flags mark subsets:
   eval_subset : small balanced subset (EVAL_PER_SCENARIO per scenario) for LLM-based evals
 Practice effect and "bad month" are not selected here; the generator adds them.
 """
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[2]
+from cognitive_decline.paths import ROOT
+
 IN = ROOT / "data/processed/patient_waves.csv"
 OUT = ROOT / "data/processed/selected_patients.csv"
 

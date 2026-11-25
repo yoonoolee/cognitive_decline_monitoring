@@ -2,15 +2,11 @@
 
 Reads data/processed/patient_waves.csv (from build_patient_panel.py). Prints agreement stats.
 """
-import sys
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
-from hurd import add_wave_changes, hurd_label, hurd_probability, level_inputs, raceeth  # noqa: E402
+from cognitive_decline.paths import ROOT
+from cognitive_decline.synthetic.hurd import add_wave_changes, hurd_label, hurd_probability, level_inputs, raceeth
 
 
 def main():

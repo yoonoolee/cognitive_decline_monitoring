@@ -12,13 +12,9 @@ No clinician feedback exists in public HRS data, so this stands in for it. Three
 Answers: "confirm" means the clinician agrees with the system's call (flag or no flag);
 "dismiss" means they disagree.
 """
-import sys
-from pathlib import Path
-
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hurd import CUTOFFS  # noqa: E402
+from cognitive_decline.synthetic.hurd import CUTOFFS
 
 CONDITIONS = ("perfect", "noisy", "biased")
 
@@ -34,7 +30,7 @@ def clinician_feedback(flagged, gold_dementia, gold_p=None, raceeth=None, condit
                        error_rate=0.10, margin=0.10, rng=None):
     """Return "confirm" or "dismiss" for one check-in.
 
-    flagged:       did the system flag dementia this check-in (True/False)
+    flagged:       did the monitoring system flag dementia this check-in (True/False)
     gold_dementia: gold label (1 = dementia, 0 = not)
     gold_p:        gold dementia probability (needed for "biased")
     raceeth:       patient's race/ethnicity group from patients.csv, which sets the cutoff ("biased")

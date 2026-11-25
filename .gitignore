@@ -9,5 +9,6 @@ __pycache__/
 # Editor
 .history/
 
-# Harness outputs and LLM cache (regenerate with scripts/harness/run_harness.py)
-data/outputs/
+# Eval predictions, scores and LLM cache (regenerate with python3 -m cognitive_decline.evals.run)
+data/evals/
+*.egg-info/

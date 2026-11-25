@@ -10,12 +10,12 @@ Only waves 1994-2020 are kept (1994/1996 are needed for the "change since last w
 terms in 1998). Web-mode interviews in 2018/2020 are dropped (Gianattasio-Power doesn't
 score them); the phone/face-to-face ("p") items are used for waves 14+.
 """
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[2]
+from cognitive_decline.paths import ROOT
+
 RAND = ROOT / "data/raw/rand_hrs/randhrs1992_2022v2.dta"
 GP = ROOT / "data/raw/gianattasio_power/hrsdementia_2024_1217.sas7bdat"
 OUT = ROOT / "data/processed/patient_waves.csv"

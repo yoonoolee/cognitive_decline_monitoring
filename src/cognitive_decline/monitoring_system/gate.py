@@ -1,10 +1,10 @@
 """The gate: a cheap code check that decides whether this month needs a (paid) LLM call.
 
-Where this sits: between patient memory and the detector, memory system only. If nothing has
-changed since the last LLM call, the system reuses its last decision for free.
+Where this sits: between patient memory and the detector, memory version only. If nothing has
+changed since the last LLM call, the monitoring system reuses its last decision for free.
 
 This pattern is called a cascade: cheap checks first, expensive judgement only when needed (like
-triage before a doctor). The gate is part of the memory system, because it compares against what
+triage before a doctor). The gate is part of the memory version, because it compares against what
 memory remembers (the card at the last call). It must be tuned on dev patients only.
 """
 

@@ -7,7 +7,7 @@ An LLM system for monitoring cognitive decline. Patients take monthly check-in q
 - **Patient Memory** (baseline, history, background) 
 - **Clinician Memory** (shared judgment rules) 
 
-We evaluate the memory system against a plain LLM with no memory, using gold labels to measure accuracy, missed declines, and false alarms. Synthetic patients are built from real HRS data (collected every 2 years per person) and filled in to monthly check-ins.
+We evaluate the memory version of the monitoring system against a baseline version with no memory (the same LLM, seeing only the current check-in), using gold labels to measure accuracy, missed declines, and false alarms. Synthetic patients are built from real HRS data (collected every 2 years per person) and filled in to monthly check-ins.
 
 ## Layout
 
@@ -20,11 +20,18 @@ data/
     rand_hrs/          RAND HRS Longitudinal File
 docs/
   hrs/                 Codebooks and documentation (RAND, Langa-Weir, Gianattasio-Power)
-scripts/
-  data/                build the patient panel and synthetic monthly data
-  harness/             run the memory harness and quick metrics
-src/                   system code (scorer, memory store, drift detector, feedback loop)
+notebooks/             Colab notebook that serves the open model on a GPU
+src/cognitive_decline/
+  monitoring_system/   the product: scorer, patient + clinician memory, gate, drift detector
+  evals/               run the monitoring system over dev/test (run.py) and score it (score.py)
+  synthetic/           build the synthetic monthly check-ins and gold labels from HRS
+tests/                 leakage, memory, gate and metric checks
 ```
+
+## Setup
+
+Install the code as a package once (from the repo root): `python3 -m pip install -e .`
+Then run any step as a module, e.g. `python3 -m cognitive_decline.evals.run --help`.
 
 ## Data
 

@@ -1,7 +1,7 @@
 """The drift detector's prompts: turns what the system may see into text for the LLM, and reads the answer back.
 
-Where this sits: top of the harness, just below the runner. Both systems share the same
-instructions and the same "this month" block. The memory system adds a memory block. Keeping the
+Where this sits: top of the monitoring system, just below the eval runner. Both versions share the
+instructions and the same "this month" block. The memory version adds a memory block. Keeping the
 "this month" block identical means any difference in results comes from memory, nothing else.
 
 Prompt wording lives here and only here, so changing how the LLM is asked can never break how
@@ -10,12 +10,11 @@ memory is stored or how months are looped over. That split is called separation 
 import json
 import re
 
-from data_access import TOTAL_MAX
-from patient_memory import DOMAIN_MAX, DOMAINS, domain_scores, tag_note
+from cognitive_decline.monitoring_system.patient_memory import DOMAIN_MAX, DOMAINS, domain_scores, tag_note
+from cognitive_decline.monitoring_system.quiz import TOTAL_MAX
 
-# Shared instructions, identical in every call. Note: at ~280 tokens this is below the minimum
-# length Anthropic's prompt caching accepts, so caching won't cut cost here. Savings come from the
-# gate, the response cache in llm.py, and (optionally) the Batch API.
+# Shared instructions, identical in every call (~280 tokens). Calls are saved by the gate and by the
+# response cache in llm.py.
 SYSTEM_PROMPT = f"""You help monitor older adults (70+) for dementia using a short monthly cognitive check-in.
 
 Check-in domains and maximum scores:
@@ -46,7 +45,7 @@ def _age_band(age: int) -> str:
 
 
 def _current_block(scores: dict, note: str, age: int, sex: str, education: str) -> str:
-    """The 'this month' text. Identical format for both systems."""
+    """The 'this month' text. Identical format for both versions."""
     lines = [
         f"Person: age {_age_band(age)}, {sex}, education {education}",
         "This month's check-in:",
@@ -112,7 +111,7 @@ def build_baseline_prompt(row, background: dict):
 
 
 def build_memory_prompt(card: dict, lesson: dict):
-    """Memory system: this month plus memory. Returns (user_text, meta)."""
+    """Memory version: this month plus memory. Returns (user_text, meta)."""
     text = _current_block(card["current"], card["note"], card["age"], card["sex"], card["education"])
     text += "\n" + _memory_block(card, lesson)
     meta = {"total": card["current"]["total"], "note_tag": card["note_tag"],
