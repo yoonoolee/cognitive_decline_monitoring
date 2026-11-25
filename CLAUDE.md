@@ -73,9 +73,10 @@ Working notes for Claude. Keep README.md clean and reader-facing; technical deta
 ## Memory harness (design: docs/harness_design.md)
 - Splits: `scripts/make_splits.py` → `data/splits/dev_ids.csv` (200, stratified by scenario x history) and `test_ids.csv` (7,430). Split is by patient. Tune on dev only; final results from test only. `eval_subset` in patients.csv is obsolete; don't use it.
 - Leakage boundary: `src/data_access.py`. The system sees only `VISIBLE_CHECKIN_COLS` / `VISIBLE_PATIENT_COLS` (allowlist). Gold, scenario, raceeth etc. go to answer frames read only by the clinician simulator and metrics. `tests/test_harness.py` plants sentinel values in answer columns and fails if any reaches a prompt. Run it after any prompt or data change.
-- Memory system per month (calendar-month order across all patients): observe → card → clinician-memory lookup → gate → LLM or reuse → save decision → clinician feedback (flagged months only, `feedback_policy`) → both memories learn.
+- Memory system per month (calendar-month order across all patients), three phases: (A) observe → card → clinician-memory lookup → gate for every patient; (B) all of the month's LLM calls in parallel (`CachedLLM.complete_many`, `--workers`); (C) save decision → clinician feedback (flagged months only, `feedback_policy`) → both memories learn. Gate always calls after a dismiss. Clinician memory keeps one vote per patient per situation.
+- Known limitations are listed at the end of docs/harness_design.md.
 - Baseline: same "this month" prompt block, no memory, no gate, no feedback.
 - LLM: `--llm stub` (free, rule-based fake for testing) or `--llm claude` (needs `pip install anthropic` and `ANTHROPIC_API_KEY`). All calls go through a SQLite cache at `data/outputs/llm_cache.sqlite` (gitignored); identical prompts are paid once.
-- Output: `data/outputs/<system>_<split>_<clinician>_<llm>[_nN].csv`, one row per check-in: patient_id, month, flag, confidence, system, clinician_condition, llm_called, gate_reason, reason. Config saved as `.config.json` next to it.
+- Output: `data/outputs/<system>_<split>_<clinician>_<llm>[_nN].csv`, one row per check-in: patient_id, month, flag, confidence, system, clinician_condition, llm_called, gate_reason, parse_error, reason. Config saved as `.config.json` next to it.
 - `scripts/quick_metrics.py` is a temporary dev-only check; final metrics come from the team's eval script.
 - Tests: `python3 tests/test_harness.py`.

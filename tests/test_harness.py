@@ -47,10 +47,13 @@ class RecordingLLM:
     def __init__(self):
         self.stub, self.prompts, self.hits, self.misses = StubLLM(), [], 0, 0
 
-    def complete(self, system, user, meta):
-        self.prompts.append(system + "\n" + user)
-        self.misses += 1
-        return self.stub.complete(system, user, meta)
+    def complete_many(self, requests):
+        out = []
+        for system, user, meta in requests:
+            self.prompts.append(system + "\n" + user)
+            self.misses += 1
+            out.append(self.stub.complete(system, user, meta))
+        return out
 
     def close(self):
         pass
@@ -141,6 +144,63 @@ def test_gate():
     assert not gate_decision(mem.card(), mem.last_llm_card, mem.months_since_llm, cfg)[0]  # same: reuse
     mem.observe(fake_row(2, 16, note="had a bad cold this week"))
     assert gate_decision(mem.card(), mem.last_llm_card, mem.months_since_llm, cfg)[1] == "note may affect scores"
+
+
+def test_gate_calls_after_dismiss():
+    """Fix 1: a call the clinician rejected must never be reused, even if scores are unchanged."""
+    cfg = HarnessConfig()
+    mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "male", "education": "HS/GED"}, cfg)
+    mem.observe(fake_row(0, 16))
+    mem.record_decision(True, 0.9, called_llm=True)
+    mem.remember_llm_card(mem.card())
+    mem.observe(fake_row(1, 16))
+    mem.record_decision(True, 0.9, called_llm=False)   # reused the flag
+    mem.record_feedback("dismiss")                     # clinician: no dementia
+    mem.observe(fake_row(2, 16))                       # same scores again
+    assert gate_decision(mem.card(), mem.last_llm_card, mem.months_since_llm, cfg) == \
+        (True, "clinician disagreed last month")
+
+
+# ---- Clinician memory --------------------------------------------------------------------
+def test_one_vote_per_patient():
+    """Fix 2: one patient reviewed many times in the same situation counts once."""
+    from clinician_memory import ClinicianMemory
+    cfg = HarnessConfig(min_similar_cases=1)
+    mem = PatientMemory("P99999", {"birth_year": 1930, "sex": "male", "education": "HS/GED"}, cfg)
+    mem.observe(fake_row(0, 16))
+    card = mem.card()
+    cm = ClinicianMemory(cfg)
+    for _ in range(50):
+        cm.add_case(card, "P00001", True)    # one long-flagged patient
+    cm.add_case(card, "P00002", False)
+    seen = cm.lookup(card, "P99999")
+    assert (seen["n_cases"], seen["n_dementia"]) == (2, 1)
+    assert cm.reviews == 51 and cm.size() == 2
+    assert cm.lookup(card, "P00001")["n_cases"] == 1   # a patient never sees their own vote
+
+
+# ---- LLM cache and parallel calls --------------------------------------------------------
+def test_complete_many_keeps_order_and_dedupes():
+    """Fix 4: parallel calls return answers in request order; identical prompts are sent once."""
+    from llm import CachedLLM
+    tmp = ROOT / "data" / "outputs" / "_cache_test.sqlite"
+    tmp.unlink(missing_ok=True)
+    llm = CachedLLM(StubLLM(), tmp, max_workers=4)
+    reqs = [("sys", f"prompt {i % 3}", {"total": 10 + 10 * (i % 3), "note_tag": "none"}) for i in range(9)]
+    first = llm.complete_many(reqs)
+    assert llm.misses == 3 and llm.hits == 6            # 3 different prompts, sent once each
+    assert [a == first[i % 3] for i, a in enumerate(first)] == [True] * 9
+    llm.complete_many(reqs)                             # second time: all from cache
+    assert llm.misses == 3
+    llm.close()
+    tmp.unlink(missing_ok=True)
+
+
+def test_parse_error_is_reported():
+    """Fix 3: an unreadable answer is flagged as a parse error, not silently turned into 'no flag'."""
+    from detector import parse_decision
+    assert parse_decision("I think maybe yes")["parse_error"] is True
+    assert parse_decision('{"flag": true, "confidence": 0.7, "reason": "x"}')["parse_error"] is False
 
 
 if __name__ == "__main__":

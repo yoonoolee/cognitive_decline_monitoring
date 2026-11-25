@@ -13,7 +13,9 @@ import re
 from data_access import TOTAL_MAX
 from patient_memory import DOMAIN_MAX, DOMAINS, domain_scores, tag_note
 
-# Shared instructions. Identical in every call, so prompt caching can make it cheap later.
+# Shared instructions, identical in every call. Note: at ~280 tokens this is below the minimum
+# length Anthropic's prompt caching accepts, so caching won't cut cost here. Savings come from the
+# gate, the response cache in llm.py, and (optionally) the Batch API.
 SYSTEM_PROMPT = f"""You help monitor older adults (70+) for dementia using a short monthly cognitive check-in.
 
 Check-in domains and maximum scores:
@@ -91,8 +93,9 @@ def _memory_block(card: dict, lesson: dict) -> str:
         lines.append("- no similar past cases yet")
     else:
         sit = "; ".join(lesson["situation"])
-        lines.append(f"- in {lesson['n_cases']} past reviewed cases like this ({sit}), clinicians said "
-                     f"dementia in {lesson['n_dementia']} ({lesson['n_dementia'] / lesson['n_cases']:.0%})")
+        lines.append(f"- {lesson['n_cases']} other patients were reviewed in a situation like this ({sit}); "
+                     f"clinicians said dementia for {lesson['n_dementia']} "
+                     f"({lesson['n_dementia'] / lesson['n_cases']:.0%})")
     return "\n".join(lines)
 
 

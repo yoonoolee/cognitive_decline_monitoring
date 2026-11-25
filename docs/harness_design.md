@@ -49,10 +49,10 @@ Baseline: data_access ──► detector (this month only) ──► output row.
 | `src/harness_config.py` | Every tunable number, saved next to each run's output |
 | `src/data_access.py` | Reads data; splits columns into visible (system) and answers (clinician, metrics) |
 | `src/patient_memory.py` | Raw store per patient plus the summary card the LLM reads |
-| `src/clinician_memory.py` | Case store keyed by situation buckets; lookup excludes the current patient |
-| `src/gate.py` | Calls the LLM only for new patients, every 6 months, notes that may affect scores, or score changes |
+| `src/clinician_memory.py` | Case store keyed by situation buckets; one vote per patient per situation; lookup excludes the current patient |
+| `src/gate.py` | Calls the LLM for new patients, after a clinician dismiss, every 6 months, notes that may affect scores, or score changes |
 | `src/detector.py` | Shared instructions and prompt text; parses the JSON answer safely |
-| `src/llm.py` | `StubLLM` (free, fake), `ClaudeLLM` (real), `CachedLLM` (never pays twice; keeps every prompt) |
+| `src/llm.py` | `StubLLM` (free, fake), `ClaudeLLM` (real, with retries), `CachedLLM` (never pays twice; keeps every prompt; sends a month's calls in parallel) |
 | `scripts/run_harness.py` | The runner; writes `data/outputs/<system>_<split>_<clinician>_<llm>.csv` |
 | `scripts/quick_metrics.py` | Temporary dev-only metrics until the shared eval script exists |
 | `tests/test_harness.py` | Leakage test (planted values never reach a prompt), memory and gate checks |
@@ -60,7 +60,7 @@ Baseline: data_access ──► detector (this month only) ──► output row.
 ## Output format (agreed with eval)
 
 One row per check-in: `patient_id, month, flag, confidence, system, clinician_condition,
-llm_called, gate_reason, reason`. Scenario and gold labels are not in the file on purpose; the eval
+llm_called, gate_reason, parse_error, reason`. Scenario and gold labels are not in the file on purpose; the eval
 joins them from `patients.csv` and the check-in files.
 
 ## Decisions
@@ -71,6 +71,18 @@ joins them from `patients.csv` and the check-in files.
 - **Same "this month" block for both systems.** Differences in results come from memory only.
 - **Clinician reviews flagged months only** (`feedback_policy="flags_only"`). Reviewing every month
   would hand the system last month's truth each month.
-- **Calendar-month order across patients.** Clinician memory grows evenly; fits one Batch API batch per month.
+- **Calendar-month order, three phases per month** (prepare all patients, send all calls in parallel, then record and learn). Every patient in month m sees clinician memory as of month m-1, so results don't depend on row order.
+- **One clinician-memory vote per patient per situation.** Stops a few long-flagged patients from dominating the shared lessons.
+- **Never reuse a dismissed call.** The gate always calls the LLM the month after a clinician dismiss.
+- **No prompt caching.** The shared instructions (~280 tokens) are below the minimum cacheable length; savings come from the gate, the response cache and the Batch API.
 - **Exact-match retrieval on situation buckets** instead of embeddings: free, deterministic, explainable.
 - **Baseline = median of the first 6 check-ins, fixed.** Whether it should update is an open question.
+
+## Known limitations (to address or name in the writeup)
+
+- **Feedback only on flagged months:** the system can learn to cut false alarms but never hears about misses. Option: audit a random share of unflagged months.
+- **Label persistence:** the gold label equals last month's 99.6% of the time, so any clinician verdict in the prompt is a strong hint. Compare against a "copy the last clinician verdict" rule.
+- **Unobservable inputs:** gold uses daily-function counts (ADL/IADL) and race-specific cutoffs, which the system never sees. This caps achievable accuracy.
+- **Fixed baseline during the practice-effect rise:** early months score lower than the later plateau, so later decline looks smaller; patients who start impaired look normal versus baseline.
+- **Gate confound:** memory-system errors mix memory mistakes with gate reuse. Run `--no-gate` on a dev sample to separate them.
+- **Small dev set for decline scenarios:** 20 rapid, 18 recovery, 27 slow patients.

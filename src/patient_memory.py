@@ -178,4 +178,7 @@ class PatientMemory:
             "last_review": last_review,
             "prev_flag": None if prev is None else prev["flag"],
             "prev_confidence": None if prev is None else prev["confidence"],
+            # "confirm", "dismiss" or None (not reviewed). The gate uses this: a dismissed call
+            # must never be reused, even if the scores haven't moved.
+            "prev_feedback": None if prev is None else prev["feedback"],
         }

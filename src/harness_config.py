@@ -17,6 +17,7 @@ class HarnessConfig:
     llm: str = "stub"                 # "stub" (free fake, for testing) or "claude" (real API calls)
     model: str = "claude-haiku-5-5"   # cheapest Claude model; only used when llm == "claude"
     max_tokens: int = 200             # the answer is a short JSON object, so keep this small
+    max_workers: int = 8              # how many Claude calls run at once; lower it if rate-limited
 
     # ---- Simulated clinician (src/clinician.py) --------------------------------------------
     clinician_condition: str = "perfect"   # "perfect", "noisy" or "biased"

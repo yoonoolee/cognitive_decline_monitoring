@@ -36,34 +36,43 @@ def situation_key(card: dict) -> tuple:
 
 
 class ClinicianMemory:
-    """Shared case store. Patient IDs are kept only so a patient's own cases can be excluded."""
+    """Shared case store: at most ONE vote per patient per situation.
+
+    Why one vote: a patient flagged for 50 months in a row would otherwise add 50 near-identical
+    cases and drown out everyone else (in the first dev run, 5 of 200 patients made up 41% of all
+    cases). Lessons should come from many patients, not a few long ones. If the same patient is
+    reviewed again in the same situation, their vote is replaced by the newer verdict.
+    """
 
     def __init__(self, cfg):
         self.cfg = cfg
-        # key -> list of (patient_id, clinician_says_dementia). defaultdict(list) creates an empty
-        # list the first time a key is used, so we never have to check "does this key exist yet?"
-        self.cases = defaultdict(list)
-        self.loose_cases = defaultdict(list)  # same, keyed on (drop, trend) only
+        # key -> {patient_id: clinician_says_dementia}. defaultdict(dict) creates an empty dict the
+        # first time a key is used, so we never have to check "does this key exist yet?"
+        self.cases = defaultdict(dict)
+        self.loose_cases = defaultdict(dict)  # same, keyed on (drop, trend) only
+        self.reviews = 0                      # every review, before de-duplication (for reporting)
 
     def add_case(self, card: dict, patient_id: str, clinician_says_dementia: bool) -> None:
         """Store one reviewed check-in. Called only after the clinician has answered."""
         key = situation_key(card)
-        self.cases[key].append((patient_id, clinician_says_dementia))
-        self.loose_cases[key[:2]].append((patient_id, clinician_says_dementia))
+        self.cases[key][patient_id] = clinician_says_dementia
+        self.loose_cases[key[:2]][patient_id] = clinician_says_dementia
+        self.reviews += 1
 
     def lookup(self, card: dict, patient_id: str) -> dict:
         """Summarise past verdicts in situations like this one, from OTHER patients only.
 
         Own cases are excluded so the two memories stay separate: patient memory holds this
         patient's history; clinician memory holds lessons from everyone else.
-        Falls back to a looser match (drop + trend only) when there are too few exact matches.
+        Falls back to a looser match (drop + trend only) when too few patients match exactly.
+        n_cases counts PATIENTS (one vote each), not reviews.
         """
         key = situation_key(card)
-        level, pool = "exact", self.cases.get(key, [])
-        others = [says for pid, says in pool if pid != patient_id]
+        level, pool = "exact", self.cases.get(key, {})
+        others = [says for pid, says in pool.items() if pid != patient_id]
         if len(others) < self.cfg.min_similar_cases:
-            level, pool = "loose", self.loose_cases.get(key[:2], [])
-            others = [says for pid, says in pool if pid != patient_id]
+            level, pool = "loose", self.loose_cases.get(key[:2], {})
+            others = [says for pid, says in pool.items() if pid != patient_id]
         return {
             "situation": key if level == "exact" else key[:2],
             "match_level": level,
@@ -72,5 +81,5 @@ class ClinicianMemory:
         }
 
     def size(self) -> int:
-        """Total number of stored cases."""
+        """Number of stored votes (patient x situation pairs)."""
         return sum(len(v) for v in self.cases.values())

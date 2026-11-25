@@ -20,6 +20,10 @@ def gate_decision(card: dict, last_llm_card: dict | None, months_since_llm: int 
         return True, "gate off"
     if last_llm_card is None or card["months_observed"] <= cfg.gate_warmup_months:
         return True, "new patient"
+    # The clinician rejected last month's call. Reusing it would repeat a known mistake, so the
+    # LLM must look again, now with the clinician's view in the memory block.
+    if card["prev_feedback"] == "dismiss":
+        return True, "clinician disagreed last month"
     if months_since_llm >= cfg.gate_refresh_months:
         return True, "periodic refresh"
     if card["note_tag"] == "may_affect":
