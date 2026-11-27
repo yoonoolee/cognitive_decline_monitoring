@@ -1,6 +1,6 @@
 """The leakage boundary: the only place the evals read synthetic data from disk.
 
-Where this sits: between the data and the monitoring system. Everything above it (memory, gate,
+Where this sits: between the data and the monitoring system. Everything above it (memory,
 prompts) only ever sees what `load_split` hands it in `visible`. Answer columns go into a separate
 `answers` table that only the simulated clinician and the scoring code read.
 
@@ -20,8 +20,8 @@ from cognitive_decline.paths import SPLITS, SYNTH
 
 # ---- What the MONITORING SYSTEM may see -------------------------------------------------------------
 # Read from disk: the raw check-in. score_* columns are then computed by `score_checkin`.
-RAW_CHECKIN_COLS = ["patient_id", "month", "date", "note", "answers"]
-VISIBLE_CHECKIN_COLS = ["patient_id", "month", "date", "note"] + SCORE_COLS
+RAW_CHECKIN_COLS = ["patient_id", "month", "date", "answers"]
+VISIBLE_CHECKIN_COLS = ["patient_id", "month", "date"] + SCORE_COLS
 VISIBLE_PATIENT_COLS = ["patient_id", "birth_year", "sex", "education"]
 
 # ---- What only the clinician simulator and metrics may see ---------------------------------
@@ -30,7 +30,7 @@ ANSWER_PATIENT_COLS = ["patient_id", "raceeth", "scenario"]  # raceeth sets the 
 
 # Columns that must NEVER appear in anything the monitoring system sees. Used by the leakage test.
 FORBIDDEN = {"gold_p", "gold_dementia", "real_hurd_p", "bad_month", "is_real_wave",
-             "scenario", "history", "balanced", "eval_subset", "n_real_waves", "n_months",
+             "scenario", "history", "n_real_waves", "n_months",
              "practice_strength", "raceeth", "answer_key"}
 
 
@@ -69,7 +69,6 @@ def load_split(split: str, limit: int | None = None, seed: int = 0):
                                    zip(chunk["date"], chunk["month"], chunk["answers"])], index=chunk.index)
             frames.append(pd.concat([chunk.drop(columns="answers"), scores], axis=1))
     checkins = pd.concat(frames, ignore_index=True).sort_values(["patient_id", "month"])
-    checkins["note"] = checkins["note"].fillna("")
 
     patients = pd.read_csv(SYNTH / "patients.csv")
     patients = patients[patients.patient_id.isin(wanted)]

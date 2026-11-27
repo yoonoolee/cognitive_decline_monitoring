@@ -8,7 +8,6 @@
 """
 
 import matplotlib
-import numpy as np
 import pandas as pd
 
 matplotlib.use("Agg")
@@ -78,7 +77,7 @@ def main():
     print(c.groupby("scenario")[["score_iword", "score_dword", "score_ser7"]].mean().round(2).to_string())
     diff = c.sort_values(["patient_id", "month"]).groupby("patient_id")["score_iword"].diff().abs()
     print(f"   mean month-to-month change in immediate recall: {diff.mean():.2f} words")
-    print(f"   months with a 'bad month' dip: {c['bad_month'].mean():.1%};  months with a note: {(c['note'].fillna('') != '').mean():.1%}\n")
+    print(f"   months with a 'bad month' dip: {c['bad_month'].mean():.1%}\n")
 
     every_two_years(c)
 
@@ -100,7 +99,7 @@ def main():
                 ax2.legend(loc="upper right", fontsize=7)
     fig.tight_layout()
     fig.savefig(SYN / "example_patients.png", dpi=110)
-    print(f"4. saved data/synthetic/example_patients.png")
+    print("4. saved data/synthetic/example_patients.png")
 
 
 if __name__ == "__main__":

@@ -54,7 +54,7 @@ def _wrong_date(rng, key):
 
 
 def simulate_answers(rng, key, targets):
-    """Answers that score exactly `targets` (dict of ITEMS -> int) against `key`."""
+    """Answers that score exactly `targets` (dict of item -> score, keys as in quiz.ITEM_MAX) against `key`."""
     wrong = _wrong_date(rng, key)
     date_ans = {f: (key[f] if targets[t] else wrong[f])
                 for f, t in [("month", "mo"), ("day", "dy"), ("year", "yr"), ("weekday", "dw")]}

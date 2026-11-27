@@ -11,7 +11,7 @@ How one patient is built
      the scenario (straight line for stable/slow; a steep S-curve at a random month for rapid; a
      gentler S-curve at a random month for recovery). Timing is random per patient and per gap.
   3. The OBSERVED check-in = true ability + practice effect + month-to-month noise (+ a "bad month"
-     dip now and then, with a note). Answers are written to hit the observed scores, and the scorer
+     dip now and then). Answers are written to hit the observed scores, and the scorer
      re-grades them; generation fails if any check-in doesn't match.
   4. GOLD label = Modified Hurd run on TRUE ability (not the noisy observed scores), with "change"
      terms against 24 months earlier (against the previous real interview at anchor months). So at
@@ -50,12 +50,6 @@ PRACTICE_STRENGTH = (0.5, 1.5)  # ASSUMPTION: per-patient multiplier, uniform; m
 ITEM_SD = {}
 # ASSUMPTION: bad months
 BAD_MONTH_RATE = 0.03
-BAD_NOTES = ["slept badly last night", "had a bad cold this week", "stressful week, family in town",
-             "started a new medication", "felt very tired today"]
-NEUTRAL_NOTES = ["went for a walk with a friend", "feeling good", "busy week", "visited grandkids",
-                 "garden is doing well"]
-NEUTRAL_NOTE_RATE = 0.05
-FALSE_ALARM_NOTE_RATE = 0.02  # a "bad" note on a month with no actual dip
 
 
 def curve(u, scenario, rng):
@@ -181,17 +175,9 @@ def build_patient(pid, sel, waves, rng):
         scored = score_answers(key, ans)
         assert scored == obs, (pid, i, scored, obs)
 
-        if bad:
-            note = str(rng.choice(BAD_NOTES))
-        elif rng.random() < FALSE_ALARM_NOTE_RATE:
-            note = str(rng.choice(BAD_NOTES))
-        elif rng.random() < NEUTRAL_NOTE_RATE:
-            note = str(rng.choice(NEUTRAL_NOTES))
-        else:
-            note = ""
         rows.append({
             "patient_id": pid, "month": i, "date": date.isoformat(), "is_real_wave": bool(is_anchor[i]),
-            "note": note, "answers": json.dumps(ans), "answer_key": json.dumps(key),
+            "answers": json.dumps(ans), "answer_key": json.dumps(key),
             **{f"score_{k}": v for k, v in scored.items()},
             "gold_p": float(gold_p[i]), "gold_dementia": int(gold_dem[i]),
             "real_hurd_p": float(real_p.get(t, np.nan)), "bad_month": bad,
@@ -212,9 +198,6 @@ def main():
 
     out = ROOT / "data/synthetic"
     out.mkdir(parents=True, exist_ok=True)
-    old = out / "checkins.csv"
-    if old.exists():
-        old.unlink()  # replaced by one compressed file per scenario
 
     patients, total, skipped = [], 0, []
     # One gzip CSV per scenario keeps each file under GitHub's 100 MB limit.
@@ -234,7 +217,6 @@ def main():
             total += len(rows)
             patients.append({
                 "patient_id": s["patient_id"], "scenario": s["scenario"], "history": s["history"],
-                "balanced": bool(s["balanced"]), "eval_subset": bool(s["eval_subset"]),
                 "n_real_waves": s["n_waves"], "n_months": len(rows), "birth_year": int(s["rabyear"]),
                 "sex": "female" if s["rasex"] == 2 else "male",
                 "education": "less than HS" if s["raedegrm"] == 0 else "HS/GED" if s["raedegrm"] in (1, 2, 3) else "more than HS",

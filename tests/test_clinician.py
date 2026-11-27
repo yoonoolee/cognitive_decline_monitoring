@@ -1,7 +1,8 @@
 """Quick checks for the simulated clinician. Run: python3 tests/test_clinician.py"""
 import numpy as np
 
-from cognitive_decline.evals.clinician import clinician_feedback as fb, matched_error_rate
+from cognitive_decline.evals.clinician import clinician_feedback as fb
+from cognitive_decline.evals.clinician import matched_error_rate
 
 W = "nh_white"  # cutoff 0.19, so 0.19-0.29 is borderline with margin 0.10
 
@@ -19,19 +20,19 @@ def test_noisy_rate():
     assert abs(wrong / 20000 - 0.1) < 0.01
 
 
-def test_biased():
-    # borderline dementia (p = 0.22): clinician says no dementia
-    assert fb(True, 1, 0.22, W, "biased") == "dismiss"
-    assert fb(False, 1, 0.22, W, "biased") == "confirm"
+def test_misses_early():
+    # early-stage (borderline) dementia (p = 0.22): clinician believes there is no dementia
+    assert fb(True, 1, 0.22, W, "misses_early") == "dismiss"
+    assert fb(False, 1, 0.22, W, "misses_early") == "confirm"
     # clear dementia (p = 0.60): answered correctly
-    assert fb(True, 1, 0.60, W, "biased") == "confirm"
-    assert fb(False, 1, 0.60, W, "biased") == "dismiss"
+    assert fb(True, 1, 0.60, W, "misses_early") == "confirm"
+    assert fb(False, 1, 0.60, W, "misses_early") == "dismiss"
     # no dementia: answered correctly
-    assert fb(True, 0, 0.05, W, "biased") == "dismiss"
-    assert fb(False, 0, 0.05, W, "biased") == "confirm"
+    assert fb(True, 0, 0.05, W, "misses_early") == "dismiss"
+    assert fb(False, 0, 0.05, W, "misses_early") == "confirm"
     # cutoff depends on race/ethnicity: 0.30 is borderline for hispanic (0.27) but not white (0.19)
-    assert fb(True, 1, 0.30, "hispanic", "biased") == "dismiss"
-    assert fb(True, 1, 0.30, W, "biased") == "confirm"
+    assert fb(True, 1, 0.30, "hispanic", "misses_early") == "dismiss"
+    assert fb(True, 1, 0.30, W, "misses_early") == "confirm"
 
 
 def test_matched_error_rate():

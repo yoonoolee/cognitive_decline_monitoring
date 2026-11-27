@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 
 @dataclass
 class EvalConfig:
-    clinician_condition: str = "perfect"   # "perfect", "noisy" or "biased" (see clinician.py)
+    clinician_condition: str = "perfect"   # "perfect", "noisy" or "misses_early" (see clinician.py)
     clinician_error_rate: float = 0.10     # noisy clinician only
     # Which months the clinician reviews:
     #   "flags_plus_yearly": every flagged month (the alert a clinician reviews) plus one month a

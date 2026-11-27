@@ -1,4 +1,4 @@
-"""Step 2: assign each HRS person to one scenario from their real Modified Hurd history, then sample.
+"""Step 2: assign each HRS person to one scenario from their real Modified Hurd history.
 
 Reads data/processed/patient_waves.csv. Writes data/processed/selected_patients.csv.
 
@@ -14,9 +14,7 @@ Scenario rules, checked in this order so nobody lands in two scenarios:
   Anyone matching none of these is not used.
 
 History length (number of real waves): short 3-4, medium 5-7, long 8+.
-Every eligible person is kept. Two flags mark subsets:
-  balanced    : largest subset with the same number per scenario in each history length
-  eval_subset : small balanced subset (EVAL_PER_SCENARIO per scenario) for LLM-based evals
+Every eligible person is kept; evals/make_splits.py picks the dev and test patients from them.
 Practice effect and "bad month" are not selected here; the generator adds them.
 """
 
@@ -29,7 +27,6 @@ IN = ROOT / "data/processed/patient_waves.csv"
 OUT = ROOT / "data/processed/selected_patients.csv"
 
 SEED = 290
-EVAL_PER_SCENARIO = 60  # small balanced eval subset: 20 per history length
 
 RAPID_JUMP = 0.30
 SLOW_RISE = 0.10
@@ -72,28 +69,20 @@ def main():
     print("eligible people per scenario x history length:")
     print(pool.pivot_table(index="scenario", columns="history", values="pn", aggfunc="count"), "\n")
 
-    # Keep every eligible person, in a random order within each scenario x history group.
-    # balanced = the largest subset with the same count per scenario in each history group.
-    # eval_subset = a small balanced subset (EVAL_PER_SCENARIO per scenario) for LLM evals.
+    # Keep every eligible person. Patient IDs follow scenario, history length, then a fixed random
+    # order within each group.
     rng = np.random.default_rng(SEED)
     pool = pool.sort_values(["scenario", "history", "hhid", "pn"]).reset_index(drop=True)
     pool["rank"] = 0
     for _, idx in pool.groupby(["scenario", "history"]).groups.items():
         pool.loc[idx, "rank"] = rng.permutation(len(idx))
-    bin_max = pool.groupby(["scenario", "history"]).size().groupby("history").min()
-    pool["balanced"] = pool["rank"] < pool["history"].map(bin_max)
-    pool["eval_subset"] = pool["rank"] < EVAL_PER_SCENARIO // 3
     sel = pool.sort_values(["scenario", "history", "rank"]).drop(columns="rank").reset_index(drop=True)
     sel.insert(0, "patient_id", [f"P{i:05d}" for i in range(len(sel))])
 
     assert not sel.duplicated(["hhid", "pn"]).any()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     sel.to_csv(OUT, index=False)
-    print(f"wrote {OUT.relative_to(ROOT)}: {len(sel)} patients "
-          f"({sel['balanced'].sum()} balanced, {sel['eval_subset'].sum()} in eval subset)")
-    for col in ["balanced", "eval_subset"]:
-        print(f"\n{col}:")
-        print(sel[sel[col]].pivot_table(index="scenario", columns="history", values="pn", aggfunc="count"))
+    print(f"wrote {OUT.relative_to(ROOT)}: {len(sel)} patients")
 
 
 if __name__ == "__main__":

@@ -1,20 +1,21 @@
 """The drift detector's prompts: turns what the system may see into text for the LLM, and reads the answer back.
 
 Where this sits: top of the monitoring system, just below the eval runner. Both versions share the
-instructions and the same "this month" block. The memory version adds a memory block. Keeping the
-"this month" block identical means any difference in results comes from memory, nothing else.
+instructions, the person line and the same "this month" block. The baseline sends one message; the
+memory version sends the patient's whole conversation, one check-in and one answer per month, with
+the clinician's reviews. Keeping the rest identical means any difference in results comes from
+memory, nothing else.
 
 Prompt wording lives here and only here, so changing how the LLM is asked can never break how
-memory is stored or how months are looped over. That split is called separation of concerns.
+memory is stored or how months are looped over.
 """
 import json
-import re
 
-from cognitive_decline.monitoring_system.patient_memory import DOMAIN_MAX, DOMAINS, domain_scores, tag_note
+from cognitive_decline.monitoring_system.patient_memory import DOMAIN_MAX, DOMAINS, PatientMemory, domain_scores
 from cognitive_decline.monitoring_system.quiz import TOTAL_MAX
 
-# Shared instructions, identical in every call (~280 tokens). Calls are saved by the gate and by the
-# response cache in llm.py.
+# Shared instructions, identical in every call. The answer's JSON shape is enforced by structured
+# output (llm.py: DECISION_SCHEMA); this text says what each field means.
 SYSTEM_PROMPT = f"""You help monitor older adults (70+) for dementia using a short monthly cognitive check-in.
 
 Check-in domains and maximum scores:
@@ -25,16 +26,12 @@ Check-in domains and maximum scores:
 - total: 0-{TOTAL_MAX}
 
 Decide whether this person currently shows dementia-level cognitive impairment.
-Things to keep in mind:
-- Scores bounce 1-3 points month to month. One low month alone is weak evidence.
-- Repeated testing makes scores creep up (practice effect). Stable scores can hide real decline.
-- A note such as poor sleep, a cold, stress or a new medication can explain a one-month dip.
-  It cannot explain low scores that last three months or more.
-- Decline from the person's own earlier level matters more than one absolute score.
+Each message is one monthly check-in from the same person, one month after the one before. When a
+clinician has reviewed your answer, their review opens the next message.
 
-Reply with only a JSON object, no other text:
-{{"flag": true or false, "confidence": number from 0 to 1, "reason": "at most 20 words"}}
-"confidence" is how sure you are that your flag is correct."""
+Answer with:
+- flag: true if this person shows dementia-level impairment now, false if not
+- reason: at most 20 words"""
 
 
 def _age_band(age: int) -> str:
@@ -44,96 +41,72 @@ def _age_band(age: int) -> str:
     return f"{low}-{low + 4}"
 
 
-def _current_block(scores: dict, note: str, age: int, sex: str, education: str) -> str:
+def _person_line(age: int, background: dict) -> str:
+    return f"Person: age {_age_band(age)}, {background['sex']}, education {background['education']}"
+
+
+def _this_month_block(scores: dict) -> str:
     """The 'this month' text. Identical format for both versions."""
-    lines = [
-        f"Person: age {_age_band(age)}, {sex}, education {education}",
-        "This month's check-in:",
-    ]
+    lines = ["This month's check-in:"]
     for d in DOMAINS:
         lines.append(f"- {d}: {scores[d]}/{DOMAIN_MAX[d]}")
     lines.append(f"- total: {scores['total']}/{TOTAL_MAX}")
-    lines.append(f"Note from the person: {note if note else '(none)'}")
     return "\n".join(lines)
 
 
-def _fmt(x, digits=1):
-    return "n/a" if x is None else f"{x:+.{digits}f}"
+def _answer_text(rec: dict) -> str:
+    """The system's answer for a past month, as the assistant turn of the conversation. Only the
+    flag: the reason adds no evidence beyond the scores already in the chat, and a wrong reason
+    replayed every month could anchor later answers. Reasons are kept in the predictions file."""
+    return json.dumps({"flag": rec["flag"]})
 
 
-def _memory_block(card: dict, lesson: dict) -> str:
-    """The memory text: the patient's summary card plus the shared clinician lesson."""
-    base = card["baseline_total"]
-    lines = ["", "Patient memory:"]
-    lines.append(f"- check-ins so far: {card['months_observed']}")
-    prov = " (provisional, few months yet)" if card["baseline_provisional"] else ""
-    lines.append(f"- personal baseline total: {base:.1f}/{TOTAL_MAX}{prov}")
-    dom = ", ".join(f"{d} {card['recent_domains'][d]:.1f} vs {card['baseline_domains'][d]:.1f}" for d in DOMAINS)
-    lines.append(f"- last 3 months average vs baseline, by domain: {dom}")
-    lines.append(f"- last 3 months average total: {card['recent_total']:.1f} (change vs baseline {_fmt(card['drop_vs_baseline'])})")
-    if card["change_24"] is None:
-        lines.append("- change vs 24 months ago: not enough history yet")
-    else:
-        lines.append(f"- change vs 24 months ago: {_fmt(card['change_24'])} points (then {card['total_24_months_ago']:.1f})")
-    lines.append(f"- trend over the last 12 months: {_fmt(card['slope_per_year'])} points per year")
-    if card["prev_flag"] is not None:
-        lines.append(f"- your call last month: {'flag' if card['prev_flag'] else 'no flag'} (confidence {card['prev_confidence']:.2f})")
-    if card["last_review"]:
-        r = card["last_review"]
-        lines.append(f"- clinician's most recent view, {r['months_ago']} months ago: "
-                     f"{'dementia' if r['clinician_says'] else 'no dementia'}")
-    for d in card["dismissals"]:
-        said = "flagged" if d["system_flagged"] else "did not flag"
-        lines.append(f"- {d['months_ago']} months ago you {said} (total {d['total']}, note: {d['note_tag']}) "
-                     f"and the clinician disagreed")
-    lines.append("")
-    lines.append("Clinician memory (other patients):")
-    if lesson["n_cases"] == 0:
-        lines.append("- no similar past cases yet")
-    else:
-        sit = "; ".join(lesson["situation"])
-        lines.append(f"- {lesson['n_cases']} other patients were reviewed in a situation like this ({sit}); "
-                     f"clinicians said dementia for {lesson['n_dementia']} "
-                     f"({lesson['n_dementia'] / lesson['n_cases']:.0%})")
-    return "\n".join(lines)
-
+# Prompts are chat messages: [{"role": "user" | "assistant", "content": str}, ...], ending with
+# this month's user message. The first user message opens with the person line.
 
 def build_baseline_prompt(row, background: dict):
-    """No-memory baseline: this month only. Returns (user_text, meta).
+    """No-memory baseline: one user message, this month only. Returns (messages, meta).
 
-    meta = the key numbers as a dict, used only by the free stub LLM (the real LLM ignores it).
+    meta = this month's total, used only by the free stub LLM (the real LLM ignores it).
     """
     scores = domain_scores(row)
     age = int(str(row["date"])[:4]) - int(background["birth_year"])
-    text = _current_block(scores, row["note"], age, background["sex"], background["education"])
-    meta = {"total": scores["total"], "note_tag": tag_note(row["note"])}
-    return text, meta
+    text = _person_line(age, background) + "\n\n" + _this_month_block(scores)
+    return [{"role": "user", "content": text}], {"total": scores["total"]}
 
 
-def build_memory_prompt(card: dict, lesson: dict):
-    """Memory version: this month plus memory. Returns (user_text, meta)."""
-    text = _current_block(card["current"], card["note"], card["age"], card["sex"], card["education"])
-    text += "\n" + _memory_block(card, lesson)
-    meta = {"total": card["current"]["total"], "note_tag": card["note_tag"],
-            "drop": card["drop_vs_baseline"], "change_24": card["change_24"],
-            "lesson_rate": (lesson["n_dementia"] / lesson["n_cases"]) if lesson["n_cases"] >= 5 else None}
-    return text, meta
+def build_memory_prompt(memory: PatientMemory):
+    """Memory version: the patient's whole conversation so far. One user message per month (its
+    check-in, after the clinician's review of the month before if there was one), each past month
+    followed by the system's flag. Month 0 is the same as the baseline prompt. Returns (messages, meta).
+
+    Each month's messages are the previous month's plus two at the end, so the LLM client caches
+    the conversation on Anthropic's side (llm.py) and pays full price only for the newest turns.
+    """
+    first = memory.records[0]
+    age = first["year"] - int(memory.background["birth_year"])
+    messages = []
+    for i, rec in enumerate(memory.records):
+        parts = [_person_line(age, memory.background)] if i == 0 else []
+        said = memory.records[i - 1]["clinician_says"] if i else None
+        if said is not None:
+            parts.append(f"Clinician review of your last answer: {'dementia' if said else 'no dementia'}")
+        parts.append(_this_month_block(rec["scores"]))
+        messages.append({"role": "user", "content": "\n\n".join(parts)})
+        if rec is not memory.current:
+            messages.append({"role": "assistant", "content": _answer_text(rec)})
+    return messages, {"total": memory.current["scores"]["total"]}
 
 
 def parse_decision(text: str) -> dict:
-    """Read the LLM's JSON answer. Never crashes: a bad answer becomes flag=False, confidence 0.
+    """Read the LLM's JSON answer. Never crashes.
 
-    Validation = checking data is the shape we expect before using it. LLMs sometimes add extra
-    words around the JSON, so we pull out the first {...} block before parsing.
+    Structured output guarantees the JSON shape, so the only unusable answers are empty ones (a
+    refusal, or an answer cut off at max_tokens). Those become flag=False and parse_error=True, so
+    they are counted rather than silently read as "no flag".
     """
-    match = re.search(r"\{.*\}", text, re.DOTALL)
     try:
-        obj = json.loads(match.group(0)) if match else {}
-        flag = obj.get("flag")
-        if isinstance(flag, str):
-            flag = flag.strip().lower() == "true"
-        conf = float(obj.get("confidence", 0.0))
-        return {"flag": bool(flag), "confidence": min(max(conf, 0.0), 1.0),
-                "reason": str(obj.get("reason", ""))[:200], "parse_error": not match or flag is None}
-    except (ValueError, TypeError, AttributeError):
-        return {"flag": False, "confidence": 0.0, "reason": "", "parse_error": True}
+        obj = json.loads(text)
+        return {"flag": bool(obj["flag"]), "reason": str(obj["reason"])[:200], "parse_error": False}
+    except (ValueError, TypeError, KeyError):
+        return {"flag": False, "reason": "", "parse_error": True}

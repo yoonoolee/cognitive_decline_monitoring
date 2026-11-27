@@ -31,7 +31,6 @@ WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 
-ITEMS = ["iword", "dword", "mo", "dy", "yr", "dw", "ser7", "bwc20", "scis", "cact", "pres", "vp"]
 # The 12 graded quiz items, with the highest possible score on each.
 ITEM_MAX = {
     "iword": 10, "dword": 10,                 # immediate / delayed recall of 10 words
@@ -44,6 +43,7 @@ TOTAL_MAX = sum(ITEM_MAX.values())  # 35
 
 
 def admin_on(date):
+    """(start date, president, vice president) in office on `date`."""
     cur = ADMINS[0]
     for a in ADMINS:
         if date >= a[0]:
@@ -57,6 +57,7 @@ def word_list_for(month_number):
 
 
 def answer_key(date, month_number):
+    """The correct answers for a check-in on `date`, the patient's `month_number`-th check-in."""
     pres, vp = admin_on(date)[1:]
     return {
         "words": word_list_for(month_number),
@@ -69,6 +70,7 @@ def answer_key(date, month_number):
 # ---------------------------------------------------------------- scorer
 
 def score_answers(key, ans):
+    """Grade raw answers against an answer key. Returns {"iword": 7, ...} for the 12 items."""
     words = set(key["words"])
     sc = {
         "iword": len(words & set(ans["immediate_recall"])),
