@@ -9,6 +9,7 @@ __pycache__/
 # Editor
 .history/
 
-# Eval predictions, scores and LLM cache (regenerate with python3 -m cognitive_decline.evals.run)
-data/evals/
+# Eval outputs (regenerate with python3 -m cognitive_decline.evals.run); predictions are committed, the rest (LLM cache, logs, archive) is not
+data/evals/*
+!data/evals/predictions/
 *.egg-info/

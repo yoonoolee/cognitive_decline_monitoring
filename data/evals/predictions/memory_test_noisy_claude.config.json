@@ -1,0 +1,33 @@
+{
+  "system": {
+    "system": "memory",
+    "llm": "claude",
+    "model": "claude-haiku-5-5",
+    "effort": "low",
+    "max_tokens": 1024,
+    "max_workers": 8
+  },
+  "eval": {
+    "clinician_condition": "noisy",
+    "clinician_error_rate": 0.1,
+    "feedback_policy": "flags_plus_yearly",
+    "yearly_review_months": 12
+  },
+  "run": {
+    "split": "test",
+    "limit": null,
+    "n_patients": 80,
+    "n_checkins": 9082,
+    "cache_hits": 396,
+    "new_llm_calls": 8686,
+    "parse_errors": 0,
+    "clinician_reviews": 2493,
+    "seconds": 1706.2,
+    "input_tokens": 567399,
+    "cache_write_tokens": 417798,
+    "cache_read_tokens": 42551281,
+    "output_tokens": 614164,
+    "cost_usd": 0.841559,
+    "seconds_per_call": 1.34
+  }
+}
