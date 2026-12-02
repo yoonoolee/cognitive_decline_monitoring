@@ -9,7 +9,8 @@ Give it the prediction CSVs of one split (made by run.py). It joins the gold lab
                    months 0-11): does the system get more accurate as it learns the patient?
   over_time.png    chart of over_time.csv
   detection.csv    for patients who develop dementia: share caught, and months from the first
-                   dementia month to the first flag
+                   dementia month to the first flag (caught patients only, and a minimum that also
+                   counts patients who were never caught)
 
 Definitions (one row = one check-in; "positive" = gold says dementia):
   accuracy          share of all check-ins called correctly
@@ -181,6 +182,15 @@ def detection(runs: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
     onset = first dementia month; caught = flagged at or after onset; delay = months from onset
     to that first flag (0 = flagged in the onset month itself).
+
+    Two delay averages:
+      mean_delay_months                  caught patients only. A patient who is never caught has
+                                         no first flag, so they drop out. This flatters a run that
+                                         misses the hard cases (fewer, easier patients averaged).
+      mean_delay_incl_missed_months      every dementia patient. A never-caught patient counts as
+                                         the months they were followed from onset with no flag
+                                         (last month - onset + 1). Their real delay is at least
+                                         that long, so this mean is a minimum ("at least X months").
     """
     rows = []
     for label, df in runs.items():
@@ -190,13 +200,20 @@ def detection(runs: dict[str, pd.DataFrame]) -> pd.DataFrame:
                 continue
             onset = g.month[g.y].iloc[0]
             later_flags = g.month[(g.month >= onset) & g.f]
-            per.append({"scenario": g.scenario.iloc[0], "caught": len(later_flags) > 0,
-                        "delay": later_flags.iloc[0] - onset if len(later_flags) else np.nan})
+            caught = len(later_flags) > 0
+            delay = later_flags.iloc[0] - onset if caught else np.nan
+            # Never caught: the earliest the first flag could still come is the month after the
+            # last check-in, so the delay is at least (last month + 1) - onset. A lower bound,
+            # because the patient was followed no longer than that.
+            delay_min = delay if caught else g.month.max() + 1 - onset
+            per.append({"scenario": g.scenario.iloc[0], "caught": caught,
+                        "delay": delay, "delay_min": delay_min})
         per = pd.DataFrame(per)
         for name, g in [("ALL", per), *by_scenario(per)]:
             rows.append({"group": name, "run": label, "patients_with_dementia": len(g),
                          "share_caught": g.caught.mean(), "median_delay_months": g.delay.median(),
-                         "mean_delay_months": g.delay.mean()})
+                         "mean_delay_months": g.delay.mean(),
+                         "mean_delay_incl_missed_months": g.delay_min.mean()})
     return pd.DataFrame(rows)
 
 

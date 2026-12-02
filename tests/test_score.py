@@ -42,6 +42,20 @@ def test_paired_difference():
     assert rec.diff_ci_low == rec.diff_ci_high == 0.5
 
 
+def test_delay_counts_missed_patients():
+    """A never-caught patient drops out of the caught-only mean but counts in the minimum mean."""
+    gold = [0, 1, 1, 1, 1]                                        # dementia from month 1 (onset)
+    fast = toy_run(flags=[0, 1, 1, 1, 1], gold=gold, n_patients=1)  # flagged at onset: delay 0
+    late = toy_run(flags=[0, 0, 0, 1, 1], gold=gold, n_patients=1)  # first flag month 3: delay 2
+    never = toy_run(flags=[0, 0, 0, 0, 0], gold=gold, n_patients=1)  # followed months 1-4: at least 4
+    late["patient_id"], never["patient_id"] = "P1", "P2"
+    det = score.detection({"memory (perfect clinician)": pd.concat([fast, late, never])})
+    row = det[det.group == "ALL"].iloc[0]
+    assert row.share_caught == 2 / 3
+    assert row.mean_delay_months == (0 + 2) / 2                   # caught patients only
+    assert row.mean_delay_incl_missed_months == (0 + 2 + 4) / 3   # missed patient counts as 4
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

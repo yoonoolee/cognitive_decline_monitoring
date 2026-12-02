@@ -12,28 +12,30 @@ We evaluate the memory version of the monitoring system against a baseline versi
 
 80 test patients, Claude Haiku 5.5, one answer per patient per month. Metrics pool every monthly check-in in the group; numbers in parentheses are patient counts. 95% confidence intervals, memory − baseline differences and year-by-year metrics are in `notebooks/eval_results.ipynb`.
 
-| Scenario | Run | Accuracy | Precision | Recall | False alarm rate | Dementia patients caught | Mean delay (months) |
-|---|---|---|---|---|---|---|---|
-| All (80) | baseline | 0.521 | 0.132 | 1.000 | 0.517 | 26/26 | 0.0 |
-|  | memory (perfect clinician) | 0.879 | 0.364 | 0.878 | 0.121 | 25/26 | 1.5 |
-|  | memory (noisy clinician) | 0.840 | 0.294 | 0.852 | 0.161 | 26/26 | 1.0 |
-|  | memory (misses_early clinician) | 0.865 | 0.306 | 0.666 | 0.119 | 20/26 | 0.8 |
-| Stable (54) | baseline | 0.591 | n/a | n/a | 0.409 | n/a | n/a |
-|  | memory (perfect clinician) | 0.910 | n/a | n/a | 0.090 | n/a | n/a |
-|  | memory (noisy clinician) | 0.894 | n/a | n/a | 0.106 | n/a | n/a |
-|  | memory (misses_early clinician) | 0.910 | n/a | n/a | 0.090 | n/a | n/a |
-| Slow decline (10) | baseline | 0.368 | 0.118 | 1.000 | 0.690 | 10/10 | 0.0 |
-|  | memory (perfect clinician) | 0.901 | 0.451 | 0.807 | 0.091 | 9/10 | 1.9 |
-|  | memory (noisy clinician) | 0.762 | 0.209 | 0.649 | 0.227 | 10/10 | 1.7 |
-|  | memory (misses_early clinician) | 0.848 | 0.158 | 0.184 | 0.091 | 5/10 | 1.0 |
-| Rapid decline (8) | baseline | 0.505 | 0.325 | 1.000 | 0.649 | 8/8 | 0.0 |
-|  | memory (perfect clinician) | 0.768 | 0.506 | 0.983 | 0.299 | 8/8 | 0.5 |
-|  | memory (noisy clinician) | 0.712 | 0.452 | 0.987 | 0.373 | 8/8 | 0.2 |
-|  | memory (misses_early clinician) | 0.766 | 0.504 | 0.975 | 0.299 | 8/8 | 0.5 |
-| Recovery (8) | baseline | 0.392 | 0.287 | 1.000 | 0.804 | 8/8 | 0.0 |
-|  | memory (perfect clinician) | 0.811 | 0.580 | 0.822 | 0.192 | 8/8 | 2.1 |
-|  | memory (noisy clinician) | 0.791 | 0.547 | 0.822 | 0.220 | 8/8 | 0.8 |
-|  | memory (misses_early clinician) | 0.769 | 0.524 | 0.605 | 0.178 | 7/8 | 1.1 |
+| Scenario | Run | Accuracy | Precision | Recall | False alarm rate | Dementia patients caught | Mean delay, caught only (months) | Mean delay incl. missed, at least (months) |
+|---|---|---|---|---|---|---|---|---|
+| All (80) | baseline | 0.521 | 0.132 | 1.000 | 0.517 | 26/26 | 0.0 | 0.0 |
+|  | memory (perfect clinician) | 0.879 | 0.364 | 0.878 | 0.121 | 25/26 | 1.5 | 1.6 |
+|  | memory (noisy clinician) | 0.840 | 0.294 | 0.852 | 0.161 | 26/26 | 1.0 | 1.0 |
+|  | memory (misses_early clinician) | 0.865 | 0.306 | 0.666 | 0.119 | 20/26 | 0.8 | 5.0 |
+| Stable (54) | baseline | 0.591 | n/a | n/a | 0.409 | n/a | n/a | n/a |
+|  | memory (perfect clinician) | 0.910 | n/a | n/a | 0.090 | n/a | n/a | n/a |
+|  | memory (noisy clinician) | 0.894 | n/a | n/a | 0.106 | n/a | n/a | n/a |
+|  | memory (misses_early clinician) | 0.910 | n/a | n/a | 0.090 | n/a | n/a | n/a |
+| Slow decline (10) | baseline | 0.368 | 0.118 | 1.000 | 0.690 | 10/10 | 0.0 | 0.0 |
+|  | memory (perfect clinician) | 0.901 | 0.451 | 0.807 | 0.091 | 9/10 | 1.9 | 2.1 |
+|  | memory (noisy clinician) | 0.762 | 0.209 | 0.649 | 0.227 | 10/10 | 1.7 | 1.7 |
+|  | memory (misses_early clinician) | 0.848 | 0.158 | 0.184 | 0.091 | 5/10 | 1.0 | 7.2 |
+| Rapid decline (8) | baseline | 0.505 | 0.325 | 1.000 | 0.649 | 8/8 | 0.0 | 0.0 |
+|  | memory (perfect clinician) | 0.768 | 0.506 | 0.983 | 0.299 | 8/8 | 0.5 | 0.5 |
+|  | memory (noisy clinician) | 0.712 | 0.452 | 0.987 | 0.373 | 8/8 | 0.2 | 0.2 |
+|  | memory (misses_early clinician) | 0.766 | 0.504 | 0.975 | 0.299 | 8/8 | 0.5 | 0.5 |
+| Recovery (8) | baseline | 0.392 | 0.287 | 1.000 | 0.804 | 8/8 | 0.0 | 0.0 |
+|  | memory (perfect clinician) | 0.811 | 0.580 | 0.822 | 0.192 | 8/8 | 2.1 | 2.1 |
+|  | memory (noisy clinician) | 0.791 | 0.547 | 0.822 | 0.220 | 8/8 | 0.8 | 0.8 |
+|  | memory (misses_early clinician) | 0.769 | 0.524 | 0.605 | 0.178 | 7/8 | 1.1 | 6.9 |
+
+Mean delay is the number of months from a patient's first dementia month to the first flag after it (0 = flagged in that same month). "Caught only" averages just the patients flagged after onset, so a run that never catches the hard cases looks faster than it is. "Incl. missed" also counts each never-caught patient as the months they were followed after onset with no flag; their real delay is at least that long, so this mean is a minimum.
 
 ## Running the evals
 
