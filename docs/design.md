@@ -94,7 +94,7 @@ in the file on purpose; `score.py` joins them from `patients.csv` and the check-
 
 - **Misses are heard about at most once a year:** between yearly checkups the memory version only gets feedback on months it flagged.
 - **Scenario mix leaves out 22% of real people:** 2,108 eligible HRS people fit none of the 4 scenarios (1,506 never had dementia but came close to the cutoff). They were not generated, so false alarm rates on hard no-dementia patients are likely understated.
-- **Label persistence:** the gold label equals last month's 99.6% of the time, so any clinician verdict in the prompt is a strong hint. Compare against a "copy the last clinician verdict" rule.
+- **Label persistence:** the gold label equals last month's 99.6% of the time, so any clinician verdict in the prompt is a strong hint. Compared against a "copy the last clinician review" rule in `evals/copy_rule.py`.
 - **Unobservable inputs:** gold uses daily-function counts (ADL/IADL) and race-specific cutoffs, which the system never sees. This caps achievable accuracy.
 - **Long prompts for long histories:** a patient with 20 years of check-ins sends about 240 past months (~15K tokens) each month. Cheap with Haiku and prompt caching, but very long histories may be harder for the LLM to read.
 - **Age is fixed at enrollment in the memory version:** the person line opens the conversation once, so its age band is the age at the first check-in; the baseline shows the current age each month.

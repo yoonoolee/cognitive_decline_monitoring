@@ -45,7 +45,7 @@ python3 -m cognitive_decline.evals.run --system memory --split test --llm claude
 python3 -m cognitive_decline.evals.score data/evals/predictions/*_test_*_claude.csv
 ```
 
-`--clinician` is `perfect`, `noisy` or `misses_early`. Without `--llm claude`, a free rule-based stub stands in for Claude.
+`--clinician` is `perfect`, `noisy` or `misses_early`. To compare each memory run with a no-model rule that copies the last clinician review: `python3 -m cognitive_decline.evals.copy_rule data/evals/predictions/memory_test_*_claude.csv`. Without `--llm claude`, a free rule-based stub stands in for Claude.
 
 ## Layout
 
